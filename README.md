@@ -103,6 +103,11 @@ adk eval eval/adk/email_agent    eval/adk/email_agent/email.evalset.json
 
 IAM: your user, or the Cloud Run service account, needs `roles/aiplatform.user`.
 
+## Demo walkthrough in screenshots
+
+The seven business-view stories, one screenshot each, are in [docs/DEMO_WALKTHROUGH.md](docs/DEMO_WALKTHROUGH.md)
+(images in `docs/screenshots/demo/`). Use it when presenting without a laptop.
+
 ## Baseline walkthrough (live run on Gemini + Memory Bank, customer Maya / CUST-1001)
 
 Screenshots from a live run of the baseline flow (scenario 1) in the earlier, simpler console. Each panel is one channel, identified by its own identifier (Account ID, caller number, email address); the right-hand panel searches Memory Bank.
