@@ -23,3 +23,6 @@ eval/results/
 # Personal notes and editor setup: local only
 private/
 .vscode/
+
+# Recorded conversations and reviews (may hold customer text)
+data/review/

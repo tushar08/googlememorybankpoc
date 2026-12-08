@@ -114,6 +114,7 @@
     </select>
   </label>
   <span class="sp"></span>
+  <a href="/annotate">Review conversations ↗</a>
   <span id="hdr-backend" class="badge">backend …</span>
   <span id="hdr-breaker" class="badge">memory …</span>
   <span id="hdr-clock" class="badge">clock +0d</span>
@@ -621,7 +622,7 @@ const SC = [
     customer: "CUST-1001",
     steps: [
       ["Memory Bank goes down", async () => { await api("POST", "/ops/faults", {memory_bank:"down"}); refreshAll(); return "fault injected: 503 on every Memory Bank call"; }],
-      ["Chat still answers; the new fact is queued", () => say("web_chat", "Please remember that I'm travelling to Porto on November 15, 2026")],
+      ["Chat still answers; the new fact is queued", () => say("web_chat", "Please remember that I'm travelling to Porto on March 15, 2027")],
       ["Two more calls: circuit opens", async () => { await say("voice", "Any news on my dispute?"); return say("email", "Any news on my dispute?"); }],
       ["Memory Bank recovers; outbox replays", async () => { await api("POST", "/ops/faults", {memory_bank:"ok"}); const r = await api("POST", "/ops/outbox/drain"); refreshAll(); showTab("ops"); return `delivered ${r.delivered}, pending ${r.pending}, dead-lettered ${r.dead_lettered}`; }],
       ["The queued fact is now recalled", () => say("voice", "Do you have my Porto trip noted?")],

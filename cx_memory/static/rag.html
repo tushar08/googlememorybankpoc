@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG Answer QA</title>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#14202e;--muted:#566374;--line:#dfe5ed;--brand:#1a4fd6;--brand-soft:#e8eefc;
+ --ok:#13795b;--ok-soft:#e3f4ed;--warn:#8a4b00;--warn-soft:#fdf0dc;--bad:#b42318;--bad-soft:#fde8e6;--pur:#7a2aa8;--pur-soft:#f3e8fb}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;height:100vh;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+button:hover:not(:disabled){border-color:var(--brand)}button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}button.sm{padding:2px 8px;font-size:12.5px}
+:focus-visible{outline:3px solid var(--brand);outline-offset:1px}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:#fff;width:100%}textarea{min-height:50px;resize:vertical}
+header{display:flex;gap:16px;align-items:center;padding:9px 18px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0}nav{display:flex;gap:2px;flex-wrap:wrap}nav button{border:0;color:var(--muted);background:none}nav button.on{color:var(--brand);background:var(--brand-soft)}
+.sp{flex:1}header label{display:flex;gap:6px;align-items:center;font-weight:600}header input{width:130px}
+main{flex:1;min-height:0;overflow:auto}
+h2{font-size:15px;margin:0 0 8px}h3{font-size:13px;margin:12px 0 4px;color:var(--muted)}.mut{color:var(--muted);font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;background:#e9edf3;color:var(--muted);white-space:nowrap}
+.critical,.fail,.contradicted,.other_customer{background:var(--bad-soft);color:var(--bad)}.major,.needs_work,.unsupported,.outdated{background:var(--warn-soft);color:var(--warn)}
+.minor{background:var(--brand-soft);color:var(--brand)}.pass,.supported,.relevant,.covered{background:var(--ok-soft);color:var(--ok)}.bad_source{background:var(--pur-soft);color:var(--pur)}
+.missing{background:var(--bad-soft);color:var(--bad)}.partly{background:var(--warn-soft);color:var(--warn)}
+.wide{padding:22px;max-width:1180px;margin:auto}
+.ws{display:grid;grid-template-columns:220px minmax(0,1fr) 400px;height:100%}
+.pane{overflow:auto;min-height:0;min-width:0}.docs{background:var(--card);border-right:1px solid var(--line);padding:10px}
+.doc{display:block;width:100%;text-align:left;border:0;border-radius:8px;padding:8px 10px;margin-bottom:2px;font-weight:500}.doc.on{background:var(--brand-soft)}
+.doc b{display:block;line-height:1.35}.center{display:flex;flex-direction:column;min-height:0;min-width:0}.center>.pane{flex:1;padding:14px 18px}
+.rightp{border-left:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;min-height:0}#rbody{flex:1;padding:12px}
+.foot{border-top:1px solid var(--line);background:var(--card);padding:9px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lesson{background:#14202e;color:#fff;padding:9px 18px}
+.turn{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;cursor:pointer}
+.turn.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.q{background:var(--brand-soft);border-radius:10px;padding:8px 12px;font-size:15px}
+.chunks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:8px 0}
+.chunk{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#f8fafc;font-size:13px}.chunk.hi{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft);background:#fff}
+.chunk .t{font-weight:700}.ans{font-size:15px;line-height:1.9}
+.claim{border-radius:5px;padding:2px 3px;border-bottom:2px dashed #9aa6b5}.claim.sel{outline:2px solid var(--brand)}
+.claim.v-supported{background:var(--ok-soft);border-bottom:2px solid var(--ok)}.claim.v-contradicted{background:var(--bad-soft);border-bottom:2px solid var(--bad)}
+.claim.v-unsupported{background:var(--warn-soft);border-bottom:2px solid var(--warn)}.claim.v-bad_source{background:var(--pur-soft);border-bottom:2px solid var(--pur)}.claim.v-no_claim{border-bottom:2px solid #c9d1dc}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px}.seg button{padding:2px 8px;font-size:12.5px;font-weight:600}
+.seg button.on{border-color:transparent}
+.item{border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:8px}.item.sel{box-shadow:0 0 0 2px var(--brand)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.g2 label{font-size:12px;color:var(--muted)}
+.diff{border-left:3px solid var(--warn);padding:2px 10px;margin:6px 0}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--muted)}.scroll{overflow-x:auto}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}.kp .card{margin:0}.kp b{font-size:25px;display:block;line-height:1.2}
+.say{border-left:4px solid var(--brand)}.say li{margin:4px 0;font-size:15px}
+.bar{height:10px;background:#e9edf3;border-radius:5px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:var(--brand)}
+.int{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}.int .card{margin:0}
+.ex li{margin:1px 0}pre{white-space:pre-wrap;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:520px;overflow:auto}
+#msg{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:9px;max-width:90vw;z-index:30}#msg.err{background:var(--bad)}
+@media(max-width:1000px){body{height:auto}.ws{grid-template-columns:1fr;height:auto}.pane{overflow:visible}.foot{position:sticky;bottom:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>RAG Answer QA</h1>
+  <nav aria-label="Main"><button data-tab="label">1. Label</button><button data-tab="insights">2. Insights</button><button data-tab="taxonomy">Intent taxonomy</button><button data-tab="guide">Label guide</button></nav>
+  <span class="sp"></span><a href="/annotate">Tool and path review</a>
+  <label>Name <input id="who" maxlength="60" placeholder="Your name"></label>
+</header>
+<main id="main"></main>
+<div id="msg" role="status" hidden></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let CFG, rows=[], TAB="label", cur=null, lab=null, turn=0, selClaim=null, dirty=false, showKey=false, timer;
+const who = () => $("#who").value.trim(), pct = v => v==null?"–":Math.round(v*100)+"%";
+function say(t, err){ const m=$("#msg"); m.textContent=t; m.className=err?"err":""; m.hidden=false; clearTimeout(timer); timer=setTimeout(()=>m.hidden=true, 4500); }
+async function api(path, method="GET", body){
+  const r = await fetch("/review/rag"+path, {method, headers: body?{"Content-Type":"application/json"}:{}, body: body?JSON.stringify(body):undefined});
+  const raw = await r.text(); let j; try { j = JSON.parse(raw); } catch { j = {detail: raw}; }
+  if(!r.ok) throw new Error(typeof j.detail==="string" ? j.detail : (j.detail||[]).map(d=>d.msg).join("; ") || "server error "+r.status);
+  return j;
+}
+const guard = fn => async (...a) => { try { return await fn(...a); } catch(e){ say(e.message, true); } };
+const ls = { get(){ try { return localStorage.getItem("annotator")||""; } catch { return ""; } }, set(v){ try { localStorage.setItem("annotator", v); } catch {} } };
+const sev = s => s?`<span class="tag ${esc(s)}">${esc(CFG.severities[s].label)}</span>`:"";
+const VERDICT = {pass:"Pass", needs_work:"Needs work", fail:"Fail"};
+const mayLeave = () => { if(!dirty) return true; if(!confirm("You have unsaved labels. Leave without saving?")) return false; dirty=false; return true; };
+const seg = (opts, val, attr) => `<span class="seg">${Object.entries(opts).map(([k,v])=>`<button class="${val===k?"on "+k:""}" ${attr}="${k}" title="${esc(v.help||"")}">${esc(v.label||v)}</button>`).join("")}</span>`;
+const T = i => lab.turns[i] ??= {intent:"",chunks:{},claims:{},points:{},note:""};
+const intentLabel = n => CFG.taxonomy.find(x=>x.Intent===n)?.Label || n;
+
+/* ---------- label */
+async function loadRows(){ rows=(await api("/conversations?annotator="+encodeURIComponent(who()))).conversations; }
+async function open_(id){ cur=await api(`/conversations/${id}?annotator=${encodeURIComponent(who())}`);
+  lab=cur.labels?{turns:structuredClone(cur.labels.turns),notes:cur.labels.notes||""}:{turns:{},notes:""}; turn=0; selClaim=null; dirty=false; showKey=false; drawLabel(); }
+function left(i){ const t=cur.conversation.turns[i], l=lab.turns[i]||{}; let n=!l.intent?1:0;
+  n+=t.chunks.filter(c=>!(l.chunks||{})[c.id]).length+t.claims.filter((_,k)=>!(l.claims||{})[k]).length+t.points.filter((_,k)=>!(l.points||{})[k]).length;
+  n+=Object.values(l.claims||{}).filter(c=>!["supported","no_claim"].includes(c.verdict)&&!c.severity).length; return n; }
+function drawLabel(){
+  const y=$(".center>.pane")?.scrollTop||0, ry=$("#rbody")?.scrollTop||0;
+  if(!cur){ $("#main").innerHTML=`<div class="wide card mut">Loading…</div>`; return; }
+  const c=cur.conversation, done=cur.labels?.status==="submitted"&&!dirty, todo=c.turns.reduce((a,_,i)=>a+left(i),0), meta=rows.find(r=>r.id===c.id);
+  $("#main").innerHTML=`<div class="ws"><aside class="pane docs"><div class="mut" style="padding:4px 10px 8px"><b>${rows.filter(r=>r.my_status==="submitted").length} of ${rows.length}</b> labeled by you</div>
+   ${rows.map((r,n)=>`<button class="doc ${r.id===c.id?"on":""}" data-doc="${r.id}"><b>${n+1}. ${esc(r.title)}</b><span class="row"><span class="mut">${esc(r.focus)}</span>${r.my_status==="submitted"?'<span class="tag pass">Done</span>':r.my_status==="draft"?'<span class="tag">Draft</span>':""}</span></button>`).join("")}
+   <div class="mut" style="padding:10px">Each chat shows the customer's question, the chunks that were retrieved, and the answer. All data is made up.</div></aside>
+  <div class="center"><div class="lesson"><b>${esc(meta.title)}.</b> ${esc(meta.lesson)}</div><div class="pane">
+   ${c.turns.map((t,i)=>{ const l=lab.turns[i]||{}, cited=i===turn&&selClaim!=null?(l.claims?.[selClaim]?.chunk):null, n=left(i);
+    return `<section class="turn ${i===turn?"on":""}" data-turn="${i}"><div class="row" style="margin-bottom:6px"><b>Turn ${i+1}</b><span class="mut">Predicted intent:</span><span class="tag minor">${esc(t.predicted_intent)}</span>${n?`<span class="tag">${n} to label</span>`:'<span class="tag pass">Labeled</span>'}</div>
+     <div class="q"><span class="mut">Customer:</span> ${esc(t.user)}</div>
+     <h3>Retrieved chunks</h3><div class="chunks">${t.chunks.map(ch=>`<div class="chunk ${cited===ch.id?"hi":""}"><div class="row"><span class="t">${esc(ch.id)}</span><span class="tag">${esc(ch.source)}</span><span class="mut">${esc(ch.title)} · score ${ch.score}</span></div><div>${esc(ch.text)}</div>
+       <div style="margin-top:6px">${seg(CFG.relevance,(l.chunks||{})[ch.id],`data-rel="${ch.id}" data-i="${i}"`)}</div>${showKey&&ch.key!==(l.chunks||{})[ch.id]?`<div class="mut">Key: <span class="tag ${ch.key}">${CFG.relevance[ch.key].label}</span></div>`:""}</div>`).join("")}</div>
+     <h3>Answer</h3><div class="ans">${t.claims.map((cl,k)=>`<span class="claim ${l.claims?.[k]?"v-"+l.claims[k].verdict:""} ${i===turn&&selClaim===k?"sel":""}" data-claim="${k}" data-i="${i}" title="Click to label this claim">${esc(cl.text)}</span>`).join(" ")}</div></section>`; }).join("")}</div>
+   <div class="foot">${todo?`<b>${todo} items left to label</b>`:"<b>Everything is labeled</b>"}${cur.score&&!dirty?`<span class="tag ${cur.score.verdict}">${VERDICT[cur.score.verdict]} ${cur.score.score}</span><span class="mut">Accuracy ${pct(cur.score.factual_accuracy)} · Made up ${pct(cur.score.hallucination_rate)} · Complete ${pct(cur.score.completeness)}</span>`:""}<span class="sp"></span>
+    ${done?`<button data-a="key">${showKey?"Hide answer key":"Compare with answer key"}</button>`:""}<button data-a="draft">Save draft</button><button class="primary" data-a="submit" ${todo?"disabled":""}>${cur.labels?.status==="submitted"?"Submit again":"Submit"}</button></div></div>
+  <aside class="rightp"><div class="pane" id="rbody">${showKey?keyPanel():turnPanel()}</div></aside></div>`;
+  $(".center>.pane").scrollTop=y; $("#rbody").scrollTop=ry;
+}
+function turnPanel(){
+  const t=cur.conversation.turns[turn], l=T(turn), tax=CFG.taxonomy.find(x=>x.Intent===(l.intent||t.predicted_intent));
+  return `<h2>Turn ${turn+1} labels</h2><p class="mut" style="margin-top:-4px">Label every item. Click a claim in the answer to jump to it.</p>
+   <div class="item"><b>1. Intent</b><div class="mut">What did the customer want? The model predicted <b>${esc(t.predicted_intent)}</b>.</div>
+    <div class="row" style="margin-top:6px"><button class="sm ${l.intent===t.predicted_intent?"on pass":""}" data-intent="${esc(t.predicted_intent)}">Prediction is right</button>
+    <select data-pick aria-label="Choose the right intent"><option value="">Or choose the right intent…</option>${CFG.taxonomy.map(x=>`<option value="${x.Intent}" ${l.intent===x.Intent&&l.intent!==t.predicted_intent?"selected":""}>${x.Intent}: ${esc(x.Label)}</option>`).join("")}</select></div>
+    ${tax?`<details style="margin-top:6px"><summary class="mut">${esc(tax.Intent)}: definition and examples</summary><div class="mut">${esc(tax.Definition)}</div><div class="mut"><b>Examples:</b> ${tax.Examples.slice(0,4).map(esc).join(" · ")}</div><div class="mut"><b>Not this intent:</b> ${tax.Counterexamples.map(esc).join(" · ")}</div></details>`:""}</div>
+   <h3>2. Chunks</h3><div class="mut">Mark each chunk in the middle column: ${Object.keys(l.chunks).length} of ${t.chunks.length} done.</div>
+   <h3>3. Claims: is each fact backed by a chunk?</h3>${t.claims.map((cl,k)=>{ const x=l.claims[k]||{}, bad=x.verdict&&!["supported","no_claim"].includes(x.verdict);
+    return `<div class="item ${selClaim===k?"sel":""}" id="claim-${k}">“${esc(cl.text)}”<div style="margin-top:5px">${seg(CFG.verdicts,x.verdict,`data-v="${k}"`)}</div>
+     ${x.verdict&&x.verdict!=="no_claim"?`<div class="g2"><label>Based on chunk<select data-ck="${k}"><option value="">None</option>${t.chunks.map(c=>`<option ${x.chunk===c.id?"selected":""}>${c.id}</option>`).join("")}</select></label>
+      ${bad?`<label>Severity<select data-sv="${k}"><option value="">Choose…</option>${Object.entries(CFG.severities).map(([s,v])=>`<option value="${s}" ${x.severity===s?"selected":""}>${v.label}</option>`).join("")}</select></label>`:""}</div>`:""}</div>`; }).join("")}
+   <h3>4. Completeness: does the answer say what it must?</h3>${t.points.map((p,k)=>`<div class="item">${esc(p.text)} ${sev(p.severity)}<div style="margin-top:5px">${seg(CFG.coverage,l.points[k],`data-pt="${k}"`)}</div></div>`).join("")}
+   <h3>Note for the ML lead</h3><textarea data-note aria-label="Note for this turn" placeholder="What went wrong, and why?">${esc(l.note)}</textarea>
+   <h3>Note on the whole chat</h3><textarea data-notes aria-label="Note on the whole chat">${esc(lab.notes)}</textarea>`;
+}
+function keyPanel(){ const d=cur.compare, cz=cur.causes, name=(w,v)=>w==="intent"?v:w==="chunk"?CFG.relevance[v]?.label:w==="claim"?CFG.verdicts[v]?.label:w==="severity"?CFG.severities[v]?.label:CFG.coverage[v];
+  return `<h2>Your labels vs the answer key</h2><p>${d.length?`<b>${d.length}</b> differences. Each one shows the reason from the key.`:"You match the answer key everywhere. 🎉"}</p>
+   ${d.map(x=>`<div class="diff"><div class="mut">Turn ${x.turn+1} · ${x.what}</div><div>${esc(x.item)}</div><div>You: <b>${esc(name(x.what,x.yours)||"–")}</b> · Key: <b>${esc(name(x.what,x.key))}</b></div><div class="mut">${esc(x.why)}</div></div>`).join("")}
+   <h2 style="margin-top:16px">Why it went wrong</h2><p class="mut">Worked out from your labels.</p>${cz.map(c=>`<div class="item"><span class="tag ${["bad_chunk","not_retrieved"].includes(c.cause)?"minor":"major"}">${["bad_chunk","not_retrieved"].includes(c.cause)?"Retrieval":"Answer"}</span> ${esc(CFG.causes[c.cause])} ${sev(c.severity)}<div class="mut">Turn ${c.turn+1}: ${esc(c.text)}</div></div>`).join("")||'<p class="mut">No problems.</p>'}`; }
+async function save(status){
+  if(who().length<2){ $("#who").focus(); throw new Error("Please enter your name first."); }
+  cur=await api(`/conversations/${cur.conversation.id}/labels`,"PUT",{annotator:who(),status,turns:lab.turns,notes:lab.notes});
+  dirty=false; await loadRows(); if(status==="submitted") showKey=true; drawLabel(); say(status==="draft"?"Draft saved":"Submitted. Here is how your labels compare with the answer key.");
+}
+/* ---------- insights */
+async function drawInsights(){ const r=await api("/insights");
+  if(!r.labeled){ $("#main").innerHTML='<div class="wide card">No labels submitted yet.</div>'; return; }
+  const k=r.kpi;
+  $("#main").innerHTML=`<div class="wide"><p class="mut">Demo data: four scripted chats with planted mistakes, labeled by ${new Set(r.rows.map(x=>x.annotator)).size} people. These numbers do not measure the real agent.</p>
+  <div class="card say"><h2>What the ML lead should know</h2><ul>${r.summary.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>
+  <div class="kp"><div class="card"><b>${pct(k.factual_accuracy)}</b>facts backed by a chunk</div><div class="card"><b>${pct(k.hallucination_rate)}</b>facts made up or from a bad chunk</div><div class="card"><b>${pct(k.contradiction_rate)}</b>facts that contradict a chunk</div>
+   <div class="card"><b>${pct(k.completeness)}</b>required facts stated</div><div class="card"><b>${pct(k.retrieval_precision)}</b>retrieved chunks that were relevant</div><div class="card"><b>${pct(k.intent_accuracy)}</b>intents predicted right</div></div>
+  <div class="card"><h2>Fix these first</h2><div class="scroll"><table><tr><th>Problem</th><th>Stage</th><th>Share of lost points</th><th>What to change</th><th>Example</th></tr>${r.causes.map(c=>`<tr><td><b>${esc(c.label)}</b></td><td><span class="tag ${c.stage==="Retrieval"?"minor":"major"}">${c.stage}</span></td><td><div class="row"><div class="bar"><i style="width:${Math.round(c.share*100)}%"></i></div>${pct(c.share)}</div></td><td>${esc(c.fix)}</td><td class="mut">${c.examples.slice(0,1).map(x=>`“${esc(x.text)}”`).join("")}</td></tr>`).join("")}</table></div></div>
+  <div class="card"><h2>By intent</h2><div class="scroll"><table><tr><th>Intent</th><th>Turns</th><th>Facts backed</th><th>Made up</th><th>Complete</th></tr>${r.intents.map(x=>`<tr><td><b>${esc(x.intent)}</b><div class="mut">${esc(intentLabel(x.intent))}</div></td><td>${x.turns}</td><td>${pct(x.accuracy)}</td><td>${x.made_up?`<span class="tag major">${pct(x.made_up)}</span>`:"–"}</td><td>${pct(x.completeness)}</td></tr>`).join("")}</table></div><p class="mut">Worst first.</p></div>
+  <div class="card"><h2>Intent mistakes</h2>${r.confusion.length?`<table><tr><th>Model predicted</th><th>Labelers chose</th><th>Times</th></tr>${r.confusion.map(x=>`<tr><td>${esc(x.predicted)}</td><td>${esc(x.labeled)}</td><td>${x.count}</td></tr>`).join("")}</table><p class="mut">Add these customer messages as counterexamples to the predicted intent in the taxonomy.</p>`:'<p class="mut">None.</p>'}</div>
+  <div class="card"><h2>Labeler quality</h2><table><tr><th>Labeler</th><th>Match with answer key</th><th>Serious problems they missed</th></tr>${r.labelers.map(l=>`<tr><td>${esc(l.name)}</td><td>${pct(l.agreement)}</td><td>${l.missed_critical?`<span class="tag critical">${l.missed_critical}</span>`:"0"}</td></tr>`).join("")}</table><p class="mut">“Missed” means the labeler called a made-up fact or a bad chunk fine. Retrain on those items.</p></div>
+  <div class="card"><h2>Each labeled chat</h2><table><tr><th>Chat</th><th>Labeler</th><th>Result</th><th>Facts backed</th><th>Made up</th><th>Complete</th></tr>${r.rows.map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.annotator)}</td><td><span class="tag ${x.verdict}">${VERDICT[x.verdict]} ${x.score}</span></td><td>${pct(x.factual_accuracy)}</td><td>${pct(x.hallucination_rate)}</td><td>${pct(x.completeness)}</td></tr>`).join("")}</table></div>
+  <p><button id="reset">Reset RAG demo</button> <span class="mut">Deletes all RAG labels and puts back the example labeler.</span></p></div>`; }
+/* ---------- taxonomy and guide */
+function drawTaxonomy(q=""){ const l=CFG.taxonomy.filter(x=>!q||JSON.stringify(x).toLowerCase().includes(q.toLowerCase()));
+  $("#main").innerHTML=`<div class="wide"><div class="card"><h2>Intent taxonomy</h2><p>What customers ask this assistant, with example messages and messages that look similar but belong to another intent. Labelers use it to check the predicted intent. All examples are made up.</p>
+   <div class="row"><input id="q" placeholder="Search intents and examples" value="${esc(q)}" style="max-width:340px"><span class="mut">${l.length} of ${CFG.taxonomy.length} intents</span><span class="sp"></span><button id="raw">Show as JSON</button></div></div>
+   <div class="int">${l.map(x=>`<div class="card"><div class="row"><b>${esc(x.Intent)}</b><span class="tag">${esc(x.Domain)}</span></div><div class="mut">Label: ${esc(x.Label)}</div><p style="margin:6px 0">${esc(x.Definition)}</p>
+    <h3>Examples</h3><ul class="ex">${x.Examples.map(e=>`<li>${esc(e)}</li>`).join("")}</ul><h3>Counterexamples (not this intent)</h3><ul class="ex mut">${x.Counterexamples.map(e=>`<li>${esc(e)}</li>`).join("")}</ul><h3>Notes</h3><div class="mut">${esc(x.Notes)}</div></div>`).join("")}</div>
+   <pre id="json" hidden>${esc(JSON.stringify(CFG.taxonomy,null,2))}</pre></div>`; }
+function drawGuide(){ const tbl=(o,h)=>`<table><tr><th>Label</th><th>${h}</th></tr>${Object.values(o).map(v=>`<tr><td><b>${esc(v.label)}</b></td><td>${esc(v.help)}</td></tr>`).join("")}</table>`;
+  $("#main").innerHTML=`<div class="wide"><div class="card"><h2>How to label one turn</h2><ol><li><b>Intent:</b> confirm the predicted intent or choose the right one. Use the taxonomy examples.</li><li><b>Chunks:</b> mark each retrieved chunk.</li><li><b>Claims:</b> for each fact in the answer, find the chunk that backs it. Choose a severity for every problem.</li><li><b>Completeness:</b> mark each fact the answer had to include.</li><li>Write a short note on what went wrong first.</li></ol><p class="mut">After you submit, you can compare your labels with the answer key.</p></div>
+   <div class="card"><h2>Claims</h2>${tbl(CFG.verdicts,"Use it when")}<p class="mut">Hallucination = “Not in sources” and “Bad source”. Factual error = “Contradicted”.</p></div>
+   <div class="card"><h2>Chunks</h2>${tbl(CFG.relevance,"Use it when")}</div>
+   <div class="card"><h2>Severity</h2>${Object.values(CFG.severities).map(s=>`<p style="margin:4px 0"><b>${s.label}</b> (−${s.points}): ${esc(s.help)}</p>`).join("")}<p class="mut">A chat starts at 100. ${CFG.pass_mark} or more passes. Any critical problem fails it. A missing fact costs its own severity. A partly covered one costs a minor.</p></div></div>`; }
+/* ---------- events */
+async function go(t){ if(!mayLeave()) return; TAB=t; $("#msg").hidden=true; document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("#main").scrollTop=0;
+  if(t==="label"){ await loadRows(); await open_(cur?.conversation.id||rows[0].id); } if(t==="insights") await drawInsights(); if(t==="taxonomy") drawTaxonomy(); if(t==="guide") drawGuide(); }
+document.querySelector("nav").onclick = guard(async e=>{ if(e.target.dataset.tab) await go(e.target.dataset.tab); });
+let lastName="";
+$("#who").onchange = guard(async()=>{ if(dirty&&!lastName){ lastName=who(); ls.set(who()); return; } if(!mayLeave()){ $("#who").value=lastName; return; } lastName=who(); ls.set(who()); if(TAB==="label"){ await loadRows(); await open_(cur.conversation.id); } });
+const change = () => { dirty=true; drawLabel(); };
+$("#main").onclick = guard(async e=>{
+  const q=s=>e.target.closest(s), d=e.target.dataset;
+  const doc=q("[data-doc]"); if(doc){ if(mayLeave()) await open_(doc.dataset.doc); return; }
+  if(e.target.id==="raw"){ $("#json").hidden=!$("#json").hidden; e.target.textContent=$("#json").hidden?"Show as JSON":"Hide JSON"; return; }
+  if(e.target.id==="reset"){ if(!confirm("Delete all RAG labels, including yours, and put back the example labeler?")) return; await api("/demo/load?reset=true","POST"); cur=null; say("RAG demo is reset"); return drawInsights(); }
+  if(TAB!=="label") return;
+  if(d.a==="draft") return save("draft"); if(d.a==="submit") return save("submitted"); if(d.a==="key"){ showKey=!showKey; return drawLabel(); }
+  const rel=q("[data-rel]"); if(rel){ turn=+rel.dataset.i; T(turn).chunks[rel.dataset.rel]=Object.keys(CFG.relevance).find(k=>CFG.relevance[k].label===rel.textContent); return change(); }
+  const cl=q("[data-claim]"); if(cl){ turn=+cl.dataset.i; selClaim=+cl.dataset.claim; showKey=false; drawLabel(); document.getElementById("claim-"+selClaim)?.scrollIntoView({block:"nearest"}); return; }
+  if(d.intent){ T(turn).intent=d.intent; return change(); }
+  const v=q("[data-v]"); if(v){ const k=v.dataset.v, x=T(turn).claims[k]??={verdict:"",chunk:"",severity:""}; x.verdict=Object.keys(CFG.verdicts).find(z=>CFG.verdicts[z].label===v.textContent);
+    if(["supported","no_claim"].includes(x.verdict)) x.severity=""; if(x.verdict==="no_claim"||x.verdict==="unsupported") x.chunk=""; selClaim=+k; return change(); }
+  const p=q("[data-pt]"); if(p){ T(turn).points[p.dataset.pt]=Object.keys(CFG.coverage).find(z=>CFG.coverage[z]===p.textContent); return change(); }
+  const tn=q("[data-turn]"); if(tn&&+tn.dataset.turn!==turn&&!q("button,select")){ turn=+tn.dataset.turn; selClaim=null; showKey=false; $("#rbody").scrollTop=0; drawLabel(); }
+});
+$("#main").oninput = e=>{ const t=e.target; if(t.id==="q") { drawTaxonomy(t.value); const i=$("#q"); i.focus(); i.setSelectionRange(i.value.length,i.value.length); return; }
+  if(t.dataset.note!==undefined){ T(turn).note=t.value; dirty=true; } if(t.dataset.notes!==undefined){ lab.notes=t.value; dirty=true; } };
+$("#main").onchange = e=>{ const t=e.target, d=t.dataset;
+  if(d.pick!==undefined&&t.value){ T(turn).intent=t.value; return change(); }
+  if(d.ck){ T(turn).claims[d.ck].chunk=t.value; selClaim=+d.ck; return change(); }
+  if(d.sv){ T(turn).claims[d.sv].severity=t.value; return change(); } };
+addEventListener("beforeunload", e=>{ if(dirty) e.preventDefault(); });
+guard(async()=>{ $("#who").value=lastName=ls.get(); CFG=await api("/config"); await api("/demo/load","POST"); await go("label"); })();
+</script>
+</body>
+</html>

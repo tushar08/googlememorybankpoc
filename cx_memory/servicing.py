@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import clock
+from .trajectory import step
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "source_systems"
 COURTESY_WINDOW_DAYS = 365
@@ -43,17 +44,21 @@ class ServicingSystems:
             st.setdefault("due_date", (clock.utcnow() + timedelta(days=st.get("due_in_days", 2))).strftime("%Y-%m-%d"))
 
     # ------------------------------------------------------------- recommendation engine
+    @step("predicted_intent", "customer_id")
     def predicted_intent(self, customer_id: str) -> dict | None:
         row = next((r for r in self.insights["insights"] if r["customer_id"] == customer_id), None)
         return row if row and row.get("predicted_intent") and row["confidence"] >= 0.6 else None
 
+    @step("next_best_action", "customer_id")
     def next_best_action(self, customer_id: str) -> dict | None:
         return next((r for r in self.insights["next_best_actions"] if r["customer_id"] == customer_id), None)
 
     # ------------------------------------------------------------- transactions
+    @step("get_statement", "customer_id")
     def statement(self, customer_id: str) -> dict | None:
         return next((s for s in self.txns["statements"] if s["customer_id"] == customer_id), None)
 
+    @step("search_transactions", "customer_id")
     def search(self, customer_id: str, *, kind: str | None = None, statement: str | None = None,
                account_hint: str | None = None) -> list[dict]:
         rows = [t for t in self.txns["transactions"] if t["customer_id"] == customer_id]
@@ -71,6 +76,7 @@ class ServicingSystems:
         return next((t for t in self.txns["transactions"] if t["txn_id"] == txn_id), None)
 
     # ------------------------------------------------------------- fulfilment
+    @step("make_payment", "customer_id", "amount", "from_account")
     def make_payment(self, customer_id: str, amount: float, from_account: str) -> dict:
         st = self.statement(customer_id)
         ref = f"PAY-{uuid.uuid4().hex[:6].upper()}"
@@ -82,6 +88,7 @@ class ServicingSystems:
             st["minimum_due_usd"] = max(0.0, round(st["minimum_due_usd"] - amount, 2))
         return rec
 
+    @step("waiver_eligibility", "customer_id", "txn_id", "channel")
     def waiver_eligibility(self, customer_id: str, txn_id: str, channel: str) -> dict:
         """channel: 'digital' (assistant) or 'specialist'."""
         t = self.txn(txn_id)
@@ -103,6 +110,7 @@ class ServicingSystems:
             return {"eligible": True, "channel": "specialist", "fee": t}
         return {"eligible": False, "reason": "fee type not waivable"}
 
+    @step("waive_fee", "customer_id", "txn_id", "channel")
     def waive_fee(self, customer_id: str, txn_id: str, channel: str, approver: str) -> dict:
         e = self.waiver_eligibility(customer_id, txn_id, channel)
         if not e["eligible"]:
@@ -115,6 +123,7 @@ class ServicingSystems:
         return {"status": "waived", **rec}
 
     # ------------------------------------------------------------- workforce / routing
+    @step("route_specialist", "reason_code", "channel")
     def route(self, reason_code: str, channel: str) -> dict:
         """Proficiency-based routing: the queue whose skills cover the reason code, on that channel, with
         someone available. Falls back to general servicing, and offers a call back if nobody is free."""
@@ -130,6 +139,7 @@ class ServicingSystems:
     def knowledge(self, reason_code: str) -> list[dict]:
         return [a for a in self.kb if a["reason_code"] == reason_code]
 
+    @step("schedule_callback", "customer_id", "reason_code", "window")
     def schedule_callback(self, customer_id: str, reason_code: str, window: str) -> dict:
         slot = clock.utcnow() + timedelta(hours=1)
         if "after 6pm" in (window or ""):

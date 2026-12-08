@@ -127,6 +127,7 @@ aside h3{margin:4px 0 2px;font:700 12px/1 var(--display);text-transform:uppercas
   <nav>
     <button data-group="journeys" class="on">Customer journeys</button>
     <button data-group="trust">Trust &amp; safety</button>
+    <a href="/annotate" title="Review conversations against the golden set">Review conversations ↗</a>
     <a href="/console" title="Technical console: traces, memory records, audit, cost, resilience">Under the hood ↗</a>
   </nav>
   <span class="sp"></span>
@@ -400,7 +401,7 @@ const STORIES = [
         bankStart(""); setPhone("chat", "Bank app");
         await api("POST", "/ops/faults", {memory_bank: "down"}); note("Memory service unavailable.", "bad"); msg("system", "Behind the scenes: memory service is down"); }],
       ["Maya tells the chat about a trip", "<b>She still gets an answer.</b> The new fact is held safely until memory is back.", async () => {
-        const j = await channelSay("web_chat", MAYA_APP, "Please remember that I'm travelling to Porto on November 15, 2026");
+        const j = await channelSay("web_chat", MAYA_APP, "Please remember that I'm travelling to Porto on March 15, 2027");
         note((j.trace?.writes || []).some(w => w.status === "queued") ? "New fact held in a queue, not lost." : "Answered from the live conversation and customer profile.", "warn"); }],
       ["The memory service comes back", "<b>Held updates are delivered automatically.</b>", async () => {
         await api("POST", "/ops/faults", {memory_bank: "ok"}); const r = await api("POST", "/ops/outbox/drain");

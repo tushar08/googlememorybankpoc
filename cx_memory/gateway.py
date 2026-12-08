@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from google.adk.runners import Runner
 from google.genai import types
 
-from . import clock
+from . import clock, trajectory
 from .agents import build_all_agents
 from .channels import Channel, enforce_voice, validate
 from .config import Settings, settings as default_settings
@@ -33,7 +33,7 @@ from .governed_memory import GovernedMemoryService, TurnContext, reset_turn, set
 from .identity import IdentityResolver, NORMALIZERS, Resolution, StepUpService
 from .live_context import LiveContextStore
 from .local_memory import fact_entry
-from .profiles import all_customer_ids, apply_sor_update, load_profile, owner_of_ref, profile_summary, seed_facts
+from .profiles import all_customer_ids, apply_sor_update, load_profile, owner_of_ref, profile_facts, profile_summary, seed_facts
 from .quotas import Partition, PartitionRouter
 from .servicing import ServicingSystems
 from .services import build_services
@@ -104,6 +104,8 @@ class OmnichannelGateway:
         self.crm = CrmConnector(self)
         self.digital = DigitalAssistant(self)
         self.bus.subscribe(TOPIC_SOR_CASE, self._on_sor_event)
+        self.review = None             # optional review.store.ReviewStore: records turns for annotators
+        self.review_tags: dict = {}    # source / run_id / golden_id stamped on recorded conversations
 
     # ------------------------------------------------------------------ helpers
     @staticmethod
@@ -162,8 +164,41 @@ class OmnichannelGateway:
                             step_up={"required": True, "reason": res.status, "next": "POST /identity/step-up/start"},
                             trace={"identity": res.view(), "memories_used": [], "writes": [], "extraction": [], "degraded": []})
 
+    # ------------------------------------------------------------------ annotation
+    def review_evidence(self, customer_id: str) -> list[str]:
+        """The records a correct reply may draw on, frozen at the time of the turn."""
+        rows = [f"{t['date']} {t['description']} ${t['amount_usd']:.2f} ({t['txn_id']}, {t['account']})"
+                for t in self.servicing.txns["transactions"] if t["customer_id"] == customer_id]
+        rows += [f"Card statement: balance ${s['statement_balance_usd']:.2f}, minimum due ${s['minimum_due_usd']:.2f} on {s['due_date']}"
+                 for s in self.servicing.txns["statements"] if s["customer_id"] == customer_id]
+        return profile_facts(load_profile(customer_id)) + rows
+
+    def record_for_review(self, *, conversation_id: str, channel: str, customer_id: str, token: str, agent: str, user: str,
+                          reply: str, steps: list, style_violations=(), evidence: list[str] | None = None) -> None:
+        if self.review is None or token in self.memory_service.consent_withdrawn:
+            return
+        try:
+            self.review.record_turn(conversation_id=conversation_id, channel=channel, customer_token=token, agent=agent, user=user,
+                                    reply=reply, steps=steps, evidence=evidence or self.review_evidence(customer_id),
+                                    style_violations=style_violations, **self.review_tags)
+        except Exception as exc:  # recording must never fail the customer turn
+            log.warning("review recording failed: %s", exc)
+
     # ------------------------------------------------------------------ main entry
     async def handle(self, channel: Channel | str, identifier: str, text: str, session_id: str | None = None) -> GatewayReply:
+        owns_turn = not trajectory.active()  # the digital assistant records its own turns
+        with trajectory.recording() as steps:
+            r = await self._handle(channel, identifier, text, session_id)
+            for i, m in enumerate(r.trace.get("memories_used", [])):
+                trajectory.add("memory_recall", {}, {"text": m["text"]}, kind="memory", at=i)
+            r.trace["trajectory"] = list(steps)
+            if owns_turn and r.customer_id:
+                self.record_for_review(conversation_id=r.session_id, channel=r.channel, customer_id=r.customer_id,
+                                       token=r.trace["customer_token"], agent=r.agent, user=text, reply=r.text, steps=steps,
+                                       style_violations=r.style_violations)
+            return r
+
+    async def _handle(self, channel: Channel | str, identifier: str, text: str, session_id: str | None = None) -> GatewayReply:
         ch = self.route(channel)
         key = NORMALIZERS[ch](identifier)
         info = self.sessions.get(session_id) if session_id else None
@@ -191,6 +226,7 @@ class OmnichannelGateway:
                           memory=self.memory_service, live=self.live)
         before = dict(self.memory_service.meter.by_partition[part.name])
         reply, tool_calls, model_calls, usage_in, usage_out = "", [], 0, 0, 0
+        pending: dict[str, dict] = {}  # function call id -> trajectory step waiting for its result
         handle = set_turn(ctx)
         try:
             async for event in self.runners[(part.app_name, ch)].run_async(
@@ -208,6 +244,10 @@ class OmnichannelGateway:
                     usage_out += (getattr(um, "candidates_token_count", 0) or 0) if um else 0
                 for fc in event.get_function_calls() or []:
                     tool_calls.append(fc.name)
+                    pending[fc.id or fc.name] = trajectory.add(fc.name, dict(fc.args or {}))
+                for fr in event.get_function_responses() or []:
+                    if (fr.id or fr.name) in pending:
+                        pending[fr.id or fr.name]["result"] = fr.response
                 if event.is_final_response() and event.content and event.content.parts:
                     reply = "".join(p.text or "" for p in event.content.parts).strip()
         finally:
