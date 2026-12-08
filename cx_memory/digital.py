@@ -17,7 +17,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from . import clock
+from . import clock, trajectory
 from .channels import Channel
 from .events import TOPIC_INTERACTIONS
 from .governance import Assurance
@@ -30,7 +30,20 @@ if TYPE_CHECKING:
 
 CLICK_TO_DIAL = "+1 800 555 0100"
 
-_YES = re.compile(r"^\s*(yes|yeah|yep|sure|ok(ay)?|please( do)?|go ahead|confirm)\b", re.IGNORECASE)
+# A yes must be a yes and nothing else: it can move money. "Please don't", "Yes, but $100" and
+# "Please waive the fee" carry more meaning, so they are not read as consent.
+_YES_WORDS = re.compile(r"\b(yes|yeah|yep|sure|ok|okay|please|go ahead|confirm|confirmed)\b")
+_YES_FILLER = set("yes yeah yep sure ok okay please do go ahead confirm confirmed it that this now pay thanks thank you "
+                  "i i'd would like love to want the payment connect me".split())
+_NEGATED = re.compile(r"\b(don'?t|do not|not|never|cancel|stop|wait|hold on|no)\b", re.IGNORECASE)
+
+
+def is_yes(text: str) -> bool:
+    t = text.lower().replace("\u2019", "'")
+    words = re.findall(r"[a-z0-9$']+", t)
+    return bool(words) and "?" not in t and bool(_YES_WORDS.search(t)) and all(w in _YES_FILLER for w in words)
+
+
 _NO = re.compile(r"^\s*(no|nope|nah|that'?s all|nothing)\b", re.IGNORECASE)
 _AGENT = re.compile(r"\b(agent|specialist|human|representative|someone|person)\b", re.IGNORECASE)
 _CALLBACK = re.compile(r"\b(call me back|callback|call back|later)\b", re.IGNORECASE)
@@ -98,6 +111,19 @@ class DigitalAssistant:
 
     # ------------------------------------------------------------------ session start
     async def start(self, account_id: str) -> dict:
+        with trajectory.recording() as steps:
+            out = await self._start(account_id)
+            self._record(out, "[opened chat]", steps)
+            return out
+
+    def _record(self, out: dict, user: str, steps: list) -> None:
+        s = self.sessions.get(out.get("session_id"))
+        if s and "text" in out:
+            self.gw.record_for_review(conversation_id=s.session_id, channel="digital", customer_id=s.customer_id, token=s.customer_token,
+                                      agent=out["agent"], user=user, reply=out["text"], steps=steps,
+                                      style_violations=out.get("style_violations", ()))
+
+    async def _start(self, account_id: str) -> dict:
         res = self.gw.identity.resolve_contact(Channel.WEB_CHAT, account_id)
         if res.status != "resolved":
             return {"error": "not signed in", "identity": res.view()}
@@ -143,7 +169,9 @@ class DigitalAssistant:
         if s is None:
             return {"error": "unknown session"}
         s.transcript.append(("customer", text))
-        out = await self._dispatch(s, text)
+        with trajectory.recording() as steps:
+            out = await self._dispatch(s, text)
+            self._record(out, text, steps)
         if out.get("agent") == "digital_assistant":
             await self._log(s, text, out["text"], out.get("intent", "GENERAL"))
         return out
@@ -153,13 +181,13 @@ class DigitalAssistant:
 
         # --- state-driven answers first
         if s.state == "confirm_intent":
-            if _YES.search(text):
+            if is_yes(text):
                 return await self._begin(s, s.slots["intent"])
             if _NO.search(text):
                 s.state = "idle"
                 return self._out(s, "No problem. How can I help you today?", intent="GENERAL")
         if s.state == "payment_confirm":
-            if _YES.search(text):
+            if is_yes(text):
                 pay = sv.make_payment(cid, s.slots["amount"], s.slots["from"])
                 s.state = "idle"
                 s.done.append(f"paid ${pay['amount_usd']:.2f} to the card (ref {pay['ref']})")
@@ -167,9 +195,10 @@ class DigitalAssistant:
                                         f"in the app (ref {pay['ref']}).", "key_conversation_details")
                 return self._out(s, f"Done. Your payment of ${pay['amount_usd']:.2f} is submitted (confirmation {pay['ref']}) "
                                     f"and will post today. Anything else?", intent="MAKE_PAYMENT", extra={"payment": pay})
-            if _NO.search(text):
+            if _NO.search(text) or (_NEGATED.search(text.replace("\u2019", "'")) and not _UNRECOGNIZED.search(text)):
                 s.state = "idle"
                 return self._out(s, "Okay, I haven't made the payment. Anything else?", intent="MAKE_PAYMENT")
+            s.state = "idle"  # the customer moved on: a later "yes" must not confirm this old payment
         if s.state == "which_account":
             hint = "savings" if "saving" in text.lower() else "card" if re.search(r"card|credit", text, re.I) else \
                 "checking" if "checking" in text.lower() else None
@@ -181,7 +210,7 @@ class DigitalAssistant:
         if s.state == "anything_else" and _NO.search(text):
             return await self._offer_nba(s)
         if s.state == "nba_offer":
-            if _YES.search(text):
+            if is_yes(text):
                 return await self._escalate_offer(s, "PRODUCT_INTEREST", f"Customer is interested in the pre-qualified "
                                                   f"{s.slots['offer']['offer']} after their {', '.join(s.done) or 'servicing need'}.",
                                                   preferred="live_chat")
@@ -190,7 +219,7 @@ class DigitalAssistant:
                 return self._out(s, "No problem. Have a great day!", intent="GENERAL")
         if s.state == "escalation_offer":
             target = "callback" if _CALLBACK.search(text) else "voice" if _CALL.search(text) else \
-                "live_chat" if (_CHAT.search(text) or _YES.search(text)) else None
+                "live_chat" if (_CHAT.search(text) or is_yes(text)) else None
             if target:
                 return await self.escalate(s.session_id, target)
 
@@ -305,6 +334,7 @@ class DigitalAssistant:
                                             "candidate_charges": s.slots.get("charges"), "offer": s.slots.get("offer"),
                                             "transcript_tail": s.transcript[-6:]})
         s.handoff_token, s.slots["reason_code"] = h.token, reason
+        trajectory.add("create_handoff", {"reason_code": reason, "target": preferred, "summary": summary}, {"status": "stored"})
         await self._remember(s, f"Customer was escalated from the app to a specialist for {REASON_LABEL.get(reason, reason.lower())}: {summary}",
                              "open_service_issues" if reason in ("FEE_WAIVER", "UNRECOGNIZED_CHARGE") else "key_conversation_details")
         wait = f"about {max(1, route['est_wait_s'] // 60)} min" if route["available"] else "nobody free right now"
@@ -320,6 +350,14 @@ class DigitalAssistant:
                          extra={"handoff": {"handoff_token": h.token, "reason_code": reason, "routing": route}})
 
     async def escalate(self, session_id: str, target: str) -> dict:
+        direct = not trajectory.active()  # a button click, not part of a message turn
+        with trajectory.recording() as steps:
+            out = await self._escalate(session_id, target)
+            if direct:
+                self._record(out, f"[chose {target}]", steps)
+            return out
+
+    async def _escalate(self, session_id: str, target: str) -> dict:
         s = self.sessions[session_id]
         h = self.gw.context.handoffs[s.handoff_token]
         h.target_channel = target

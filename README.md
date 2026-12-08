@@ -66,8 +66,41 @@ The client journeys and their test data are in `eval/client_use_cases.json` (run
 | FastAPI endpoints and scenario console | `cx_memory/api.py`, `cx_memory/static/demo.html` |
 | Digital assistant (dialog manager + LLM fallback), context store + handoff tokens, servicing systems | `cx_memory/digital.py`, `cx_memory/context_store.py`, `cx_memory/servicing.py` |
 | Client journeys: test data, runner | `eval/client_use_cases.json`, `eval/run_client_use_cases.py` |
-| 48 offline tests (21 core + 22 scenario + 5 client journeys) | `tests/test_offline.py`, `tests/test_scenarios.py`, `tests/test_client_journeys.py` |
+| 98 offline tests (21 core + 22 scenario + 5 client journeys + 50 review) | `tests/test_offline.py`, `tests/test_scenarios.py`, `tests/test_client_journeys.py`, `tests/test_review.py` |
 | 9-step storyline benchmark, 7 metrics | `eval/storyline.json`, `eval/metrics.py`, `eval/run_storyline.py` |
+
+## Conversation labeling workspace
+
+Open `/annotate`. It starts with four guided demos: wrong tool, wrong fact, omissions, and a privacy leak.
+
+1. **Label**: compare what the agent did with the golden path, select words to label them, and decide on each suggestion.
+2. **Review**: a different person settles the differences between labelers and saves the final labels.
+3. **Insights**: what the ML lead should fix first, where the path breaks, and how well labelers agree.
+
+Live conversations appear under "Live conversations". Demo, live and test results never mix.
+
+**RAG answer QA** (`/annotate/rag`) has four multi-turn chats built on the Memory Bank use cases. For each turn the labeler sees
+the customer's question, the retrieved chunks (memories, knowledge articles, source records) and the answer. They check the
+predicted intent against the intent taxonomy, mark each chunk, mark each claim as supported, contradicted (factual error),
+not in sources or from a bad source (hallucination), and mark each required fact as covered or missing (completeness).
+After submitting, they compare their labels with an answer key. Insights split the problems into retrieval and answer
+writing, by intent, with what to fix first.
+
+| Part | Where |
+|---|---|
+| Golden set (15 cases), four demos, and practice conversations with planted mistakes | `data/golden/` |
+| Intent taxonomy (12 intents) and four RAG chats with an answer key | `data/golden/intent_taxonomy.json`, `data/golden/rag_conversations.json` |
+| RAG labels, scoring, answer-key comparison and insights | `cx_memory/review/rag.py`, `cx_memory/static/rag.html` |
+| Recording of tool calls, inputs and results for each turn | `cx_memory/trajectory.py`, `cx_memory/gateway.py`, `cx_memory/digital.py` |
+| Automatic checks that suggest problems | `cx_memory/review/checks.py` |
+| Labels, severity, score and label guide | `cx_memory/review/taxonomy.py` |
+| Path comparison, labeler agreement and insights | `cx_memory/review/insights.py` |
+| Storage, endpoints, golden runs and export | `cx_memory/review/store.py`, `cx_memory/review/api.py` |
+| Screen | `cx_memory/static/annotate.html` |
+
+Severity: critical takes 40 points and fails the conversation, major takes 15, minor takes 5. A pass needs 80 or more.
+Text is redacted before it is stored. Customers who withdraw consent are not recorded, and erasure also deletes their reviews.
+Names are not authenticated in this PoC.
 
 ## Quick start
 
@@ -76,7 +109,7 @@ python3.12 -m venv .venv && source .venv/bin/activate   # Python 3.10+
 pip install -r requirements.txt
 
 # 0. Offline: no GCP needed
-pytest -q                                   # 48 passed
+pytest -q                                   # 98 passed
 FAKE_MODEL=1 BACKEND=local uvicorn cx_memory.api:app --port 8080   # business view at http://localhost:8080, technical console at /console
 
 # 1. GCP setup (once)

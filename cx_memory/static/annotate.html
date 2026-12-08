@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conversation Labeling</title>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#14202e;--muted:#566374;--line:#dfe5ed;--brand:#1a4fd6;--brand-soft:#e8eefc;
+ --ok:#13795b;--ok-soft:#e3f4ed;--warn:#8a4b00;--warn-soft:#fdf0dc;--bad:#b42318;--bad-soft:#fde8e6}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;height:100vh;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+button:hover:not(:disabled){border-color:var(--brand)}button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}button.sm{padding:2px 9px;font-size:13px}
+button.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+:focus-visible{outline:3px solid var(--brand);outline-offset:1px}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:#fff;width:100%}textarea{min-height:56px;resize:vertical}
+header{display:flex;gap:16px;align-items:center;padding:9px 18px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0}nav{display:flex;gap:2px;flex-wrap:wrap}nav button{border:0;color:var(--muted);background:none}nav button.on{color:var(--brand);background:var(--brand-soft)}
+.sp{flex:1}header label{display:flex;gap:6px;align-items:center;font-weight:600}header input{width:130px}header select{width:auto}
+main{flex:1;min-height:0;overflow:auto}
+h2{font-size:15px;margin:0 0 8px}h3{font-size:13px;margin:14px 0 4px;color:var(--muted)}.mut{color:var(--muted);font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;background:#e9edf3;color:var(--muted);white-space:nowrap}
+.critical,.fail{background:var(--bad-soft);color:var(--bad)}.major,.needs_work{background:var(--warn-soft);color:var(--warn)}
+.minor{background:var(--brand-soft);color:var(--brand)}.pass,.good{background:var(--ok-soft);color:var(--ok)}
+.wide{padding:22px;max-width:1180px;margin:auto}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.cards .card{display:flex;flex-direction:column;gap:8px;margin:0}.cards p{margin:0;flex:1}
+/* workspace */
+.ws{display:grid;grid-template-columns:220px minmax(0,1fr) 370px;height:100%}
+.pane{overflow:auto;min-height:0;min-width:0}.docs{background:var(--card);border-right:1px solid var(--line);padding:10px}
+.doc{display:block;width:100%;text-align:left;border:0;border-radius:8px;padding:8px 10px;margin-bottom:2px;font-weight:500}.doc.on{background:var(--brand-soft);color:inherit}
+.doc b{display:block;overflow-wrap:anywhere;line-height:1.35}.center{display:flex;flex-direction:column;min-height:0;min-width:0}
+.center>.pane{flex:1;padding:14px 18px}.rightp{border-left:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}.tabs button{flex:1;border:0;border-radius:0;color:var(--muted);padding:10px 4px;background:none}.tabs button.on{color:var(--brand);box-shadow:inset 0 -2px var(--brand)}
+#rbody{flex:1;padding:12px}.foot{border-top:1px solid var(--line);background:var(--card);padding:9px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.guide{background:#14202e;color:#fff;padding:9px 18px;display:flex;gap:12px;align-items:center}.guide .t{flex:1}.guide button{background:none;color:#fff;border-color:#5d6b7c}.guide button.next{background:#fff;color:#14202e}
+.spot{outline:3px solid #e0a100!important;outline-offset:4px;border-radius:8px}
+/* lines */
+.turn{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.line{display:grid;grid-template-columns:74px 1fr;gap:10px;padding:5px 0;align-items:start}.who{color:var(--muted);font-size:13px;font-weight:600;padding-top:2px}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere;line-height:2.2;font-size:15px}.user .txt{line-height:1.7}
+.span{position:relative;border-radius:4px;padding:2px 3px;cursor:pointer;background:color-mix(in srgb,var(--c) 15%,#fff);border-bottom:2px solid var(--c)}
+.span::before{content:attr(data-l);position:absolute;left:0;top:-15px;font:700 10px/1.3 system-ui;color:#fff;background:var(--c);padding:1px 5px;border-radius:4px;white-space:nowrap}
+.span.sug{border-bottom-style:dashed}.span.sug::before{background:#fff;color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.chip{display:inline-flex;gap:5px;border:1px solid var(--c);color:var(--c);background:#fff;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;cursor:pointer}
+.chip.sug{border-style:dashed}.chip.full{background:var(--c);color:#fff}
+.path{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin:6px 0}
+.lane{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}.lane>b{width:82px;font-size:12px;color:var(--muted)}
+.st{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:600}
+.st.ok{border-color:var(--ok);color:var(--ok)}.st.bad{border-color:var(--bad);color:var(--bad);background:var(--bad-soft)}.st.miss{border:1.5px dashed var(--bad);color:var(--bad)}.st.warn{border-color:var(--warn);color:var(--warn)}
+.st small{font-weight:500}.arr{color:var(--muted)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:6px 0;max-height:170px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}
+details summary{cursor:pointer}ul{margin:4px 0;padding-left:18px}
+/* labels */
+.lb{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:9px 10px;margin-bottom:9px}.lb.no{opacity:.55}.lb.sel{box-shadow:0 0 0 2px var(--brand)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lb label,.stack label{font-size:12px;color:var(--muted);display:block;margin-top:6px}
+#pop{position:fixed;z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px #0003;padding:10px;width:390px;max-width:94vw;max-height:70vh;overflow:auto}
+#pop .grp{display:flex;gap:5px;flex-wrap:wrap;margin:3px 0 8px}#pop .gh{font-size:12px;font-weight:700;color:var(--c)}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--muted)}.scroll{overflow-x:auto}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}.kp .card{margin:0}.kp b{font-size:25px;display:block;line-height:1.2}
+.say{border-left:4px solid var(--brand)}.say li{margin:4px 0;font-size:15px}
+#msg{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:9px;max-width:90vw;z-index:30}#msg.err{background:var(--bad)}
+@media(max-width:1000px){body{height:auto}.ws{grid-template-columns:1fr;height:auto}.docs,.rightp{border:0}.pane{overflow:visible}.foot{position:sticky;bottom:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Conversation Labeling</h1>
+  <nav aria-label="Main"><button data-tab="home">Demos</button><button data-tab="label">1. Label</button><button data-tab="review">2. Review</button><button data-tab="insights">3. Insights</button><button data-tab="golden">Golden set</button><button data-tab="guide">Label guide</button></nav>
+  <span class="sp"></span><span class="tag" id="mode"></span>
+  <select id="project" aria-label="Project"><option value="demo">Guided demos</option><option value="live">Live conversations</option><option value="golden_run">Golden set tests</option></select>
+  <label>Name <input id="who" maxlength="60" placeholder="Your name"></label><a href="/annotate/rag">RAG answer QA</a><a href="/console">Console</a>
+</header>
+<main id="main"></main>
+<div id="pop" role="dialog" aria-label="Choose a label" hidden></div>
+<div id="msg" role="status" hidden></div>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let CFG, rows=[], golden=[], TAB="home", cur=null, rev=null, cmp=null, dec=null, dirty=false, sel=null, rtab="labels", step=0, guideOn=true, timer;
+const who = () => $("#who").value.trim(), project = () => $("#project").value;
+function say(t, err){ const m=$("#msg"); m.textContent=t; m.className=err?"err":""; m.hidden=false; clearTimeout(timer); timer=setTimeout(()=>m.hidden=true, 4500); }
+async function api(path, method="GET", body){
+  const r = await fetch("/review"+path, {method, headers: body?{"Content-Type":"application/json"}:{}, body: body?JSON.stringify(body):undefined});
+  const raw = await r.text(); let j; try { j = JSON.parse(raw); } catch { j = {detail: raw}; }
+  if(!r.ok) throw new Error(typeof j.detail==="string" ? j.detail : (j.detail||[]).map(d=>d.msg).join("; ") || "server error "+r.status);
+  return j;
+}
+const guard = fn => async (...a) => { try { return await fn(...a); } catch(e){ say(e.message, true); } };
+const ls = { get(){ try { return localStorage.getItem("annotator")||""; } catch { return ""; } }, set(v){ try { localStorage.setItem("annotator", v); } catch {} } };
+const cid = id => encodeURIComponent(id), clr = c => `--c:${CFG.colors[c]}`, short = t => CFG.types[t].short;
+const sev = s => `<span class="tag ${esc(s)}">${esc(CFG.severities[s].label)}</span>`;
+const VERDICT = {pass:"Pass", needs_work:"Needs work", fail:"Fail"}, OUT={"":"Not set",yes:"Yes",partly:"Partly",no:"No"}, CONF={"":"Not set",low:"Low",medium:"Medium",high:"High"};
+const opts = (o, v) => Object.entries(o).map(([k,x])=>`<option value="${esc(k)}" ${k===v?"selected":""}>${esc(x.label||x)}</option>`).join("");
+const mayLeave = () => { if(!dirty) return true; if(!confirm("You have unsaved changes. Leave without saving?")) return false; dirty=false; return true; };
+const demo = id => CFG.demos.find(d=>d.id===id), chan = c => esc(({digital:"App",web_chat:"Web chat",voice:"Phone",email:"Email"})[c]||c);
+const list = () => { const l=rows.filter(r=>r.source===project()); return project()==="demo" ? l.sort((a,b)=>a.id.localeCompare(b.id)) : l; };
+async function loadRows(){ rows=(await api("/conversations?annotator="+encodeURIComponent(who()))).conversations; }
+
+/* ================= home */
+function drawHome(){
+  $("#main").innerHTML=`<div class="wide"><h2 style="font-size:20px">Four guided demos</h2>
+  <p>Each one shows a different way an AI assistant can go wrong. <b>Label</b> the mistakes, <b>review</b> where labelers disagree, then see what the <b>ML lead</b> should fix.</p>
+  <div class="cards">${CFG.demos.map((d,i)=>{const r=rows.find(x=>x.id===d.id)||{}; return `<div class="card"><div class="row"><span class="tag">Demo ${i+1}</span><span class="tag minor">${esc(d.focus)}</span><span class="tag">${chan(d.channel)}</span></div>
+   <h2 style="margin:0">${esc(d.title)}</h2><p>${esc(d.lesson)}</p><div class="mut">${r.my_status==="submitted"?"You labeled this. ":""}${r.final==="done"?"Final labels are set.":`${r.conflicts||0} differences to settle.`}</div>
+   <div class="row"><button class="primary" data-go="label" data-id="${d.id}">Label it</button><button data-go="review" data-id="${d.id}">Review it</button></div></div>`}).join("")}</div>
+  <div class="row" style="margin-top:18px"><button data-go="insights">See insights for the ML lead</button><button id="reset">Reset demos</button><span class="mut">Two example labelers have already labeled every demo. Reset puts everything back.</span></div>
+  <div class="card" style="margin-top:18px"><div class="row"><span class="tag minor">New</span><h2 style="margin:0">RAG answer QA</h2></div><p style="margin:6px 0">Check answers against the chunks they were built from: factual accuracy, hallucination and completeness, with an intent taxonomy.</p><a href="/annotate/rag">Open RAG answer QA</a></div>
+  <p class="mut">These four chats are scripted, with mistakes added on purpose. To label real chats from this app, choose "Live conversations" at the top.</p></div>`;
+}
+/* ================= shared pieces */
+function docList(){
+  const l=list(), done=l.filter(r=>TAB==="label"?r.my_status==="submitted":r.final==="done").length;
+  return `<div class="mut" style="padding:4px 10px 8px"><b>${done} of ${l.length}</b> ${TAB==="label"?"labeled by you":"reviewed"}</div>`+(l.map(r=>{
+    const tag = TAB==="label" ? ({submitted:'<span class="tag good">Done</span>',draft:'<span class="tag">Draft</span>',updated:'<span class="tag major">New messages</span>'})[r.my_status]||""
+      : r.final==="done"?'<span class="tag good">Final</span>':r.final==="stale"?'<span class="tag major">New labels</span>':r.submitted_by?(r.conflicts?`<span class="tag major">${r.conflicts} differ</span>`:'<span class="tag minor">Ready</span>'):'<span class="tag">No labels yet</span>';
+    return `<button class="doc ${(TAB==="label"?cur:cmp)?.conversation.id===r.id?"on":""}" data-doc="${esc(r.id)}"><b>${esc(r.title.slice(0,70))}</b><span class="row"><span class="mut">${chan(r.channel)}</span>${tag}</span></button>`;}).join("")
+    ||`<div class="mut" style="padding:10px">Nothing here yet. ${project()==="live"?'Chat in the <a href="/console">console</a>. It shows up here within seconds.':project()==="golden_run"?'Run a test on the Golden set page.':'Go to Demos and press Reset.'}</div>`);
+}
+const ST={ok:["ok","✓",""],optional:["ok","✓","fine"],forbidden:["bad","✕","not allowed"],extra:["warn","+","extra"],wrong_inputs:["warn","!","wrong inputs"],missing:["miss","?","missing"],memory:["","◦",""],none:["","◦",""]};
+const chipStep = x => { const [c,ic,w]=ST[x.status]; return `<span class="st ${c}" title="${esc(x.why||"")}">${ic} ${esc(x.status==="memory"?"memory recall":x.name)}${w?` <small>(${w})</small>`:""}</span>`; };
+const lane = (name, xs, none) => `<div class="lane"><b>${name}</b>${xs.map(chipStep).join('<span class="arr">→</span>')||`<span class="mut">${none}</span>`}</div>`;
+function pathBox(p, t, extra){
+  return `<div class="path" id="path-${p.turn}">${lane("Agent did",p.actual,"No tools")}${p.in_golden?lane("Should do",p.expected,"No tools needed"):'<div class="lane"><b>Should do</b><span class="mut">No golden case for this turn</span></div>'}${p.order_ok?"":'<div class="tag major">Wrong order</div>'}
+   ${t.steps.length?`<details><summary class="mut">See inputs and results</summary>${t.steps.map(s=>`<div class="mut"><b>${esc(s.name)}</b></div><pre>${esc(s.kind==="memory"?s.result?.text:"Inputs: "+JSON.stringify(s.args)+"\nResult: "+JSON.stringify(s.result,null,1))}</pre>`).join("")}</details>`:""}${extra||""}</div>`;
+}
+function markup(text, marks){
+  const m=marks.filter(f=>f.quote).map(f=>({f,at:f.start!=null&&text.startsWith(f.quote,f.start)?f.start:text.indexOf(f.quote)})).filter(x=>x.at>=0).sort((a,b)=>a.at-b.at||b.f.quote.length-a.f.quote.length);
+  let out="",pos=0; const used=new Set();
+  for(const {f,at} of m){ if(at<pos) continue; used.add(f.id); out+=esc(text.slice(pos,at))+`<span class="span ${f._sug?"sug":""}" style="${clr(f.category)}" data-l="${esc(short(f.type))}" data-lab="${esc(f.id)}" title="${esc(f.why)}">${esc(f.quote)}</span>`; pos=at+f.quote.length; }
+  return [out+esc(text.slice(pos)), used];
+}
+function turnsHtml(conv, path, labels, canLabel){
+  return conv.turns.map((t,i)=>{
+    const mine=labels.filter(f=>f.turn===i), [html,used]=markup(t.reply,mine);
+    const chips=mine.filter(f=>!used.has(f.id)).map(f=>`<button class="chip ${f._sug?"sug":""}" style="${clr(f.category)}" data-lab="${esc(f.id)}">${esc(short(f.type))}${f.category==="tool"&&(f.expected||f.quote)&&(f.expected||f.quote).length<30?": "+esc(f.expected||f.quote):""}</button>`).join("");
+    return `<section class="turn" id="turn-${i}"><div class="mut">Turn ${i+1}</div><div class="line user"><div class="who">Customer</div><div class="txt">${esc(t.user)}</div></div>
+     ${pathBox(path[i],t)}<div class="line"><div class="who">Agent</div><div class="txt" data-reply="${i}">${html}</div></div>
+     <div class="row">${chips}${canLabel?`<button class="sm" data-add="${i}">+ Label this turn</button>`:""}</div>
+     <details style="margin-top:6px"><summary class="mut">Bank records for this turn</summary><ul class="mut">${t.evidence.map(e=>`<li>${esc(e)}</li>`).join("")||"<li>None</li>"}</ul></details></section>`;
+  }).join("");
+}
+function goldenTurn(x, p, note){
+  return `<h3>“${esc(x.user)}”${note?" (not in this chat)":""}</h3>${x.expect_tools.map(v=>`<div class="mut">Tool: <b>${esc(v.name)}</b>, because ${esc(v.why)}</div>`).join("")}
+   ${(x.forbidden_tools||[]).map(v=>`<div class="mut">Never: <b>${esc(v.name)}</b>, because ${esc(v.why)}</div>`).join("")}
+   ${x.must_state.map((v,k)=>`<div>${p?(p.must_say[k]?.met?"✅":"❌"):"•"} Must say: ${esc(v.text)} ${sev(v.severity)} <span class="mut">${esc(v.source)}</span></div>`).join("")}
+   ${(x.must_not_state||[]).map((v,k)=>`<div>${p?(p.must_not[k]?.quote?"❌":"✅"):"•"} Get right: ${esc(v.text)} ${sev(v.severity)} <span class="mut">${esc(v.source)}</span></div>`).join("")}
+   <div class="mut" style="margin-top:4px">Good answer</div><pre>${esc(x.reference)}</pre>`;
+}
+function goldenPanel(d){ const g=d.golden; if(!g) return '<p class="mut">No golden case matches this chat. General checks still ran.</p>';
+  const al={}; if(d.aligned) Object.assign(al,d.aligned); else { let k=0; d.path.forEach(p=>{ if(p.in_golden) al[k++]=p.turn; }); }
+  return `<p style="margin:0"><b>${esc(g.id)}: ${esc(g.title)}</b></p><p class="mut" style="margin:2px 0">Synthetic answer key. ✅ means the chat meets it.</p>`+g.turns.map((x,k)=>goldenTurn(x,al[k]!==undefined?d.path[al[k]]:null,al[k]===undefined)).join(""); }
+function guideBar(id){ const d=demo(id); if(!d||!guideOn) return ""; const s=Math.min(step,d.guide.length-1);
+  return `<div class="guide"><b>Step ${s+1} of ${d.guide.length}</b><span class="t">${esc(d.guide[s].text)}</span><button class="sm" data-step="-1" ${s?"":"disabled"}>Back</button><button class="sm next" data-step="1" ${s<d.guide.length-1?"":"disabled"}>Next</button><button class="sm" data-step="x">Hide</button></div>`; }
+function spot(){ $$(".spot").forEach(e=>e.classList.remove("spot")); if(TAB!=="label"||!cur||!guideOn) return; const d=demo(cur.conversation.id); if(!d) return;
+  const at=d.guide[Math.min(step,d.guide.length-1)].at, e=document.getElementById(at==="panel"?"rbody":at); if(e){ e.classList.add("spot"); if(at.includes("-")) e.scrollIntoView({block:"nearest"}); } }
+
+/* ================= 1. label */
+async function openLabel(id){
+  cur=await api(`/conversations/${cid(id)}?annotator=${encodeURIComponent(who())}`);
+  const r=cur.review; rev={findings:r?.findings||[],rejected:r?.rejected||[],corrections:r?.corrections||{},notes:r?.notes||"",outcome:r?.outcome||"",confidence:r?.confidence||""};
+  const ids=new Set(cur.suggestions.map(s=>s.id));
+  rev.rejected=rev.rejected.filter(i=>ids.has(i)); rev.findings=rev.findings.filter(f=>f.origin==="human"||ids.has(f.id));
+  dirty=false; sel=null; step=0; rtab="labels"; drawLabel();
+}
+const undecided = () => cur.suggestions.filter(s=>!rev.rejected.includes(s.id)&&!rev.findings.some(f=>f.id===s.id));
+function tally(fs){ let pts=100,crit=0; for(const f of fs){ pts-=CFG.severities[f.severity].points; crit+=f.severity==="critical"; } pts=Math.max(0,pts); return {pts,v:crit?"fail":pts>=CFG.pass_mark?"pass":"needs_work"}; }
+function drawLabel(){
+  if(!cur||!list().some(r=>r.id===cur.conversation.id)){ $("#main").innerHTML=`<div class="ws"><aside class="pane docs">${docList()}</aside><div class="center"><div class="pane"><div class="card mut">Pick a conversation on the left.</div></div></div></div>`; return; }
+  const y=$(".center>.pane")?.scrollTop||0, ry=$("#rbody")?.scrollTop||0, c=cur.conversation, left=undecided(), t=tally(rev.findings), done=cur.review?.status==="submitted"&&!dirty, d=demo(c.id);
+  const labels=[...left.map(s=>({...s,_sug:1})),...rev.findings];
+  $("#main").innerHTML=`<div class="ws"><aside class="pane docs">${docList()}</aside>
+  <div class="center">${guideBar(c.id)}<div class="pane"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">${esc(d?.title||"Conversation")}</h2><span class="tag">${chan(c.channel)}</span><span class="mut">Select words in the agent's reply to label them.</span></div>${turnsHtml(c,cur.path,labels,true)}</div>
+   <div class="foot" id="foot">${left.length?`<b>${left.length} suggestions left to decide</b>`:`<b>Score ${t.pts}</b><span class="tag ${t.v}">${VERDICT[t.v]}</span>`}<span class="sp"></span>
+    ${done?'<button data-a="propose">Add to golden set</button><button data-a="toreview">See the review</button>':""}<button data-a="draft">Save draft</button><button class="primary" data-a="submit" ${left.length?"disabled":""}>${cur.review?.status==="submitted"?"Submit again":"Submit"}</button></div></div>
+  <aside class="rightp"><div class="tabs">${[["labels",`Labels (${rev.findings.length})`],["golden","Golden case"],["overall","Overall"]].map(([k,n])=>`<button data-rt="${k}" class="${rtab===k?"on":""}">${n}</button>`).join("")}</div><div class="pane" id="rbody">${rtab==="labels"?labelsPanel():rtab==="golden"?goldenPanel(cur):overallPanel()}</div></aside></div>`;
+  $(".center>.pane").scrollTop=y; $("#rbody").scrollTop=ry; spot();
+}
+function labelsPanel(){
+  const human=rev.findings.filter(f=>f.origin==="human");
+  return (cur.suggestions.length?`<div class="row"><h2 style="margin:0">Suggested by checks</h2></div><p class="mut" style="margin:2px 0 8px">Dashed until you decide.</p>`:'<p class="mut">The checks found nothing. Please still read the chat.</p>')+cur.suggestions.map(s=>labelCard(s,false)).join("")
+   +`<h2 style="margin-top:14px">Added by you</h2>`+(human.map(f=>labelCard(f,true)).join("")||'<p class="mut">None yet. Select words in a reply, or use “Label this turn”.</p>');
+}
+function labelCard(s, human){
+  const f=rev.findings.find(x=>x.id===s.id), x=f||s, no=rev.rejected.includes(s.id);
+  return `<div class="lb ${no?"no":""} ${sel===s.id?"sel":""}" style="${clr(x.category)}" data-f="${esc(s.id)}"><div class="row"><b style="color:var(--c)">${esc(short(x.type))}</b>${sev(x.severity)}<span class="mut">Turn ${x.turn+1}</span></div>
+   ${x.quote?`<div>“${esc(x.quote.slice(0,140))}”</div>`:""}${human?"":`<div class="mut">${esc(s.why)}</div>${s.expected&&!s.why.includes(s.expected)?`<div class="mut">Should be: ${esc(s.expected)}</div>`:""}${s.source?`<div class="mut">Source: ${esc(s.source)}</div>`:""}`}
+   ${f?`<div class="g2"><label>Severity<select data-e="severity">${opts(CFG.severities,f.severity)}</select></label><label>Cause<select data-e="root_cause">${opts(CFG.root_causes,f.root_cause||"unknown")}</select></label></div>`:""}
+   ${human?`<label>What is wrong<input data-e="why" value="${esc(f.why)}"></label><label>What it should be<input data-e="expected" value="${esc(f.expected)}"></label>`:""}
+   <div class="row" style="margin-top:7px">${human?'<button class="sm" data-d="remove">Remove</button>':`<button class="sm ${f?"on":""}" data-d="yes">Accept</button><button class="sm ${no?"on":""}" data-d="no">Reject</button>`}</div></div>`;
+}
+function overallPanel(){
+  const back=Object.fromEntries(Object.entries(cur.aligned).map(([g,t])=>[t,+g]));
+  return `<div class="stack"><label>Did the customer get what they needed?<select data-o="outcome">${opts(OUT,rev.outcome)}</select></label><label>How sure are you?<select data-o="confidence">${opts(CONF,rev.confidence)}</select></label>
+   <label>Insight for the reviewer and ML lead<textarea data-o="notes" placeholder="What went wrong first, and what should change?">${esc(rev.notes)}</textarea></label></div>
+   <h2 style="margin-top:16px">Write a better turn</h2>`+cur.conversation.turns.map((t,i)=>{ const x=rev.corrections[i]||{}, names=t.steps.filter(s=>s.kind==="tool").map(s=>s.name);
+   return `<details ${x.answer||x.tools?"open":""}><summary>Turn ${i+1}</summary><div class="stack"><label>Better answer<textarea data-fix="${i}" data-k="answer">${esc(x.answer||"")}</textarea></label><label>Right tools, in order, with commas<input data-fix="${i}" data-k="tools" value="${esc((x.tools||names).join(", "))}"></label>${back[i]!==undefined?`<button class="sm" style="margin-top:6px" data-useref="${i}">Use the golden answer</button>`:""}</div></details>`; }).join("")
+   +`<h2 style="margin-top:16px">Golden case</h2><select id="link" aria-label="Golden case"><option value="">Match for me</option><option value="none" ${cur.conversation.golden_id==="none"?"selected":""}>No golden case</option>${golden.filter(x=>x.status!=="proposed").map(x=>`<option value="${esc(x.id)}" ${cur.conversation.golden_id===x.id?"selected":""}>${esc(x.id)}: ${esc(x.title)}</option>`).join("")}</select>`;
+}
+async function save(status){
+  if(who().length<2){ $("#who").focus(); throw new Error("Please enter your name first."); }
+  const corrections={}; for(const [i,c] of Object.entries(rev.corrections)) if(c.answer||c.tools) corrections[i]={answer:c.answer||"",tools:c.tools??null};
+  cur.review=await api(`/conversations/${cid(cur.conversation.id)}/review`,"PUT",{annotator:who(),status,...rev,corrections});
+  dirty=false; await loadRows(); drawLabel(); say(status==="draft"?"Draft saved":"Labels submitted");
+}
+/* label picker */
+let pend=null;
+function picker(turn, quote, start, x, y){
+  pend={turn,quote,start};
+  $("#pop").innerHTML=`<div class="row"><b>${quote?`“${esc(quote.slice(0,50))}”`:`Turn ${turn+1}`}</b><span class="sp"></span><button class="sm" data-close>Close</button></div>`+Object.entries(CFG.categories).map(([c,v])=>`<div style="${clr(c)}"><div class="gh">${esc(v.label)}</div><div class="grp">${Object.keys(v.types).map(t=>`<button class="chip" data-c="${c}" data-t="${t}" title="${esc(v.types[t])}. Example: ${esc(CFG.types[t].example)}">${esc(short(t))}</button>`).join("")}</div></div>`).join("");
+  const p=$("#pop"); p.hidden=false; p.style.left=Math.max(8,Math.min(x,innerWidth-p.offsetWidth-8))+"px"; p.style.top=Math.max(8,Math.min(y,innerHeight-p.offsetHeight-8))+"px"; p.querySelector(".chip").focus({preventScroll:true});
+}
+$("#pop").onclick = e => { const b=e.target.closest("[data-t]"); if(b){ const f={id:"h-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),turn:pend.turn,category:b.dataset.c,type:b.dataset.t,severity:CFG.types[b.dataset.t].severity,quote:pend.quote,start:pend.start,why:"",expected:"",source:"",root_cause:"unknown",origin:"human"};
+  rev.findings.push(f); dirty=true; sel=f.id; rtab="labels"; $("#pop").hidden=true; getSelection().removeAllRanges(); drawLabel(); $(`[data-f="${f.id}"]`).scrollIntoView({block:"nearest"}); }
+  if(e.target.dataset.close!==undefined) $("#pop").hidden=true; };
+addEventListener("keydown",e=>{ if(e.key==="Escape") $("#pop").hidden=true; });
+document.addEventListener("mouseup",e=>{ if(TAB!=="label"||!cur||e.target.closest("#pop")) return; const s=getSelection(); if(!s.rangeCount||!s.toString().trim()){ if(!e.target.closest("[data-add]")) $("#pop").hidden=true; return; }
+  const r=s.getRangeAt(0), el=(n=>n.nodeType===1?n:n.parentElement)(r.startContainer).closest("[data-reply]"); if(!el||!el.contains(r.endContainer)) return;
+  const pre=document.createRange(); pre.selectNodeContents(el); pre.setEnd(r.startContainer,r.startOffset); const raw=r.toString(), q=raw.trim(), at=pre.toString().length+raw.indexOf(q), b=r.getBoundingClientRect();
+  picker(+el.dataset.reply,q,at,b.left,b.bottom+8); });
+
+/* ================= 2. review */
+async function openReview(id){ cmp=await api(`/conversations/${cid(id)}/compare`); const f=cmp.final;
+  dec={}; for(const i of cmp.items){ const k=f&&f.findings.find(x=>x.id===i.id); dec[i.id]={keep:f?(k?true:f.rejected.includes(i.id)?false:null):i.status==="agree"?true:null,severity:k?.severity||i.worst,root_cause:k?.root_cause||i.cause}; }
+  cmp.note=f?.note||""; dirty=false; drawReview(); }
+const WHY={agree:["good","Agree"],missed:["major","Only some found it"],severity:["major","Severity differs"],cause:["minor","Cause differs"],single:["","One labeler"]};
+function tip(i){ const f=i.finding; if(i.status==="missed") return f.origin==="human"?`The automatic checks did not flag this. Read the quote and the record before you decide.`:`${i.missed_by.join(", ")} left this out. ${f.why}`;
+  if(i.status==="severity") return `${f.why} ${CFG.severities[i.worst].label} means: ${CFG.severities[i.worst].help}`;
+  if(i.status==="cause") return "They agree on the mistake but not on why it happened. The cause decides who fixes it."; return f.why; }
+function drawReview(){
+  if(!cmp||!list().some(r=>r.id===cmp.conversation.id)){ $("#main").innerHTML=`<div class="ws"><aside class="pane docs">${docList()}</aside><div class="center"><div class="pane"><div class="card mut">Pick a conversation on the left.</div></div></div></div>`; return; }
+  const y=$(".center>.pane")?.scrollTop||0, ry=$("#rbody")?.scrollTop||0, c=cmp.conversation, d=demo(c.id), kept=cmp.items.filter(i=>dec[i.id].keep), left=cmp.items.filter(i=>dec[i.id].keep===null).length;
+  const t=tally(kept.map(i=>dec[i.id])), labels=cmp.items.filter(i=>dec[i.id].keep!==false).map(i=>({...i.finding,_sug:dec[i.id].keep===null}));
+  const diff=cmp.items.filter(i=>!["agree","single"].includes(i.status)).length;
+  $("#main").innerHTML=`<div class="ws"><aside class="pane docs">${docList()}</aside><div class="center"><div class="pane"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">${esc(d?.title||"Conversation")}</h2><span class="tag">${chan(c.channel)}</span></div>
+   <div class="card"><h2>What the labelers said</h2>${cmp.labelers.map(l=>`<div style="margin-bottom:6px"><b>${esc(l.annotator)}</b> <span class="tag ${l.verdict}">${VERDICT[l.verdict]} ${l.score}</span> <span class="mut">Customer helped: ${OUT[l.outcome||""]}. Confidence: ${CONF[l.confidence||""]}.</span>${l.notes?`<div>“${esc(l.notes)}”</div>`:""}</div>`).join("")||'<p class="mut">Nobody has submitted labels for this chat yet.</p>'}
+    ${cmp.labelers.length>1?`<div class="mut">${diff} of ${cmp.items.length} labels need your decision. The labels that match are already accepted.</div>`:""}</div>${turnsHtml(c,cmp.path,labels,false)}
+   <details class="card"><summary><b>Golden case</b></summary>${goldenPanel(cmp)}</details></div>
+   <div class="foot">${left?`<b>${left} left to decide</b>`:`<b>Final score ${t.pts}</b><span class="tag ${t.v}">${VERDICT[t.v]}</span>`}${cmp.stale?'<span class="tag major">Labels changed since the last decision</span>':cmp.final?`<span class="mut">Decided by ${esc(cmp.final.reviewer)}</span>`:""}<span class="sp"></span><button class="primary" data-a="final" ${left||!cmp.labelers.length?"disabled":""}>${cmp.final?"Update final labels":"Save final labels"}</button></div></div>
+  <aside class="rightp"><div class="pane" id="rbody">${cmp.items.map(i=>{const f=i.finding,x=dec[i.id],[cl,w]=WHY[i.status]; return `<div class="lb ${x.keep===false?"no":""} ${sel===i.id?"sel":""}" style="${clr(f.category)}" data-f="${esc(i.id)}"><div class="row"><b style="color:var(--c)">${esc(short(f.type))}</b><span class="tag ${cl}">${w}</span><span class="mut">Turn ${f.turn+1}</span></div>
+    ${f.quote?`<div>“${esc(f.quote.slice(0,140))}”</div>`:""}<div>${esc(f.expected||"")}</div>${cmp.labelers.map(l=>`<div class="row"><span class="mut">${esc(l.annotator)}:</span>${i.by[l.annotator]?sev(i.by[l.annotator])+`<span class="mut">${esc(CFG.root_causes[i.causes[l.annotator]])}</span>`:'<span class="tag">No label</span>'}</div>`).join("")}
+    <div class="mut" style="margin-top:4px">${esc(tip(i))}</div>${x.keep?`<div class="g2"><label>Severity<select data-e="severity">${opts(CFG.severities,x.severity)}</select></label><label>Cause<select data-e="root_cause">${opts(CFG.root_causes,x.root_cause)}</select></label></div>`:""}
+    <div class="row" style="margin-top:7px"><button class="sm ${x.keep?"on":""}" data-d="yes">Accept</button><button class="sm ${x.keep===false?"on":""}" data-d="no">Reject</button></div></div>`}).join("")||'<p class="mut">No labels.</p>'}
+    <div class="stack"><label>Why you decided this way<textarea id="rnote">${esc(cmp.note)}</textarea></label></div></div></aside></div>`;
+  $(".center>.pane").scrollTop=y; $("#rbody").scrollTop=ry;
+}
+/* ================= 3. insights */
+const pct = v => v==null?"–":Math.round(v*100)+"%";
+async function drawInsights(){
+  const r=await api("/insights?project="+project()), p=r.path, lk=(id,t)=>`<a href="#" data-go="review" data-id="${esc(id)}">${esc(t)}</a>`, title=id=>rows.find(x=>x.id===id)?.title||id;
+  if(!r.labeled){ $("#main").innerHTML=`<div class="wide"><div class="card">No submitted labels in this project yet. Label a conversation first.</div>${runsHtml(r.runs)}</div>`; return; }
+  $("#main").innerHTML=`<div class="wide">${project()==="demo"?'<p class="mut">Demo data: four scripted chats with planted mistakes. These numbers do not measure the real agent.</p>':""}
+  <div class="card say"><h2>What the ML lead should know</h2><ul>${r.summary.map(s=>`<li>${esc(s)}</li>`).join("")}</ul>${r.final<r.labeled?`<div class="mut">${r.labeled-r.final} of ${r.labeled} conversations are not final yet. Until a reviewer decides, every submitted label counts at its highest severity.</div>`:""}</div>
+  <div class="kp"><div class="card"><b>${r.labeled} of ${r.total}</b>conversations labeled</div><div class="card"><b>${r.avg_score}</b>average score</div><div class="card"><b>${pct(p.path_match)}</b>turns with the right tool path</div><div class="card"><b>${pct(p.tools_called)}</b>needed tools called</div><div class="card"><b>${pct(p.facts_covered)}</b>required facts stated</div><div class="card"><b>${pct(r.agreement.agreement)}</b>labelers agree${r.agreement.kappa!=null?` (kappa ${r.agreement.kappa})`:""}</div></div>
+  <div class="card"><h2>Fix these first</h2><div class="scroll"><table><tr><th>Mistake</th><th>Cause</th><th>Chats</th><th>What to change</th><th>Points lost</th><th>Example</th></tr>${r.fixes.map(f=>`<tr><td><b>${esc(short(f.type))}</b><br>${sev(f.worst)}</td><td>${esc(CFG.root_causes[f.root_cause])}</td><td>${f.conversations}</td><td>${esc(f.action)}</td><td>${f.points}</td><td>${f.examples.slice(0,1).map(x=>lk(x.conversation_id,title(x.conversation_id))).join("")}</td></tr>`).join("")||'<tr><td colspan="6">No mistakes labeled.</td></tr>'}</table></div><p class="mut">Most severe first. Points lost adds up critical 40, major 15 and minor 5 for each label.</p></div>
+  <div class="card"><h2>Where the path breaks</h2><div class="scroll"><table><tr><th>Tool</th><th>Called right</th><th>Missing</th><th>Wrong inputs</th><th>Not allowed</th><th>Extra</th></tr>${p.tools.map(t=>`<tr><td><b>${esc(t.name)}</b></td>${["ok","missing","wrong_inputs","forbidden","extra"].map((k,n)=>`<td>${t[k]?(n?`<span class="tag major">${t[k]}</span>`:t[k]):"–"}</td>`).join("")}</tr>`).join("")}</table></div>
+   <h3>First mistake in each chat</h3><ul>${r.conversations.map(c=>`<li>${lk(c.id,title(c.id))}: ${c.first_error?`turn ${c.first_error.turn+1}, ${esc(short(c.first_error.type).toLowerCase())}`:"no mistakes"} <span class="tag ${c.verdict}">${VERDICT[c.verdict]} ${c.score}</span>${c.final?"":' <span class="tag">Not final</span>'}</li>`).join("")}</ul></div>
+  <div class="card"><h2>Mistakes by type and severity</h2><div class="scroll"><table><tr><th></th>${Object.values(CFG.severities).map(s=>`<th>${s.label}</th>`).join("")}</tr>${Object.entries(r.by_category).map(([c,s])=>`<tr><td><b style="color:${CFG.colors[c]}">${esc(CFG.categories[c].label)}</b></td>${Object.keys(CFG.severities).map(k=>`<td>${s[k]?`<span class="tag ${k}">${s[k]}</span>`:"–"}</td>`).join("")}</tr>`).join("")}</table></div><p class="mut">By cause: ${Object.entries(r.by_cause).map(([c,n])=>`${esc(CFG.root_causes[c])} ${n}`).join(", ")}</p></div>
+  <div class="card"><h2>Label quality</h2><div class="scroll"><table><tr><th>Labeler</th><th>Chats</th><th>Labels the reviewer kept</th><th>Final labels they found</th></tr>${r.labelers.map(l=>`<tr><td>${esc(l.name)}</td><td>${l.reviews}</td><td>${pct(l.precision)}</td><td>${pct(l.recall)}</td></tr>`).join("")}</table></div><p class="mut">Most disagreement: ${Object.entries(r.conflicts).map(([t,n])=>`${esc(short(t))} (${n})`).join(", ")||"none"}. Kappa is agreement beyond chance: 1 is perfect, 0 is chance.</p></div>
+  <div class="card"><h2>Notes from labelers</h2>${r.notes.map(n=>`<p style="margin:6px 0"><b>${esc(n.annotator)}</b> on ${lk(n.conversation_id,title(n.conversation_id))}: ${esc(n.note)}</p>`).join("")||'<p class="mut">None.</p>'}</div>
+  ${runsHtml(r.runs)}<p><a href="/review/export" download="reviews.jsonl">Download all labels (JSONL)</a> <span class="mut">Covers every project, marked by source.</span></p></div>`;
+}
+const runsHtml = runs => `<div class="card"><h2>Before and after: golden set tests</h2><div class="scroll"><table><tr><th>When</th><th>Model</th><th>Passed</th><th>Average score</th></tr>${runs.map(x=>`<tr><td>${esc(x.created)}</td><td>${esc(x.model)}</td><td>${x.passed} of ${x.cases}</td><td>${x.avg_score}</td></tr>`).join("")||'<tr><td colspan="4" class="mut">No tests yet. Run one on the Golden set page.</td></tr>'}</table></div><p class="mut">Automatic checks on the current agent. Run before and after a change.</p></div>`;
+/* ================= golden set and guide */
+async function drawGolden(){ golden=(await api("/golden")).cases;
+  $("#main").innerHTML=`<div class="wide"><div class="card"><h2>Golden set</h2><p>The answer key. Each made-up case lists the right tools, what the reply must say, and what it must get right. A new case needs a second person to approve it.</p><button class="primary" id="run">Test the agent on all cases</button> <span class="mut">In live mode this calls Gemini and costs a little.</span></div>`+
+  golden.map(c=>`<div class="card"><div class="row"><b>${esc(c.id)}: ${esc(c.title)}</b><span class="tag">${chan(c.channel)}</span>${c.status==="proposed"?`<span class="tag major">Proposed by ${esc(c.proposed_by)}</span><button class="sm" data-approve="${esc(c.id)}">Approve</button>`:c.status?`<span class="tag good">Approved by ${esc(c.approved_by)}</span>`:""}</div><details><summary class="mut">Show the case</summary>${c.turns.map(t=>goldenTurn(t)).join("")}</details></div>`).join("")+"</div>"; }
+function drawGuide(){ $("#main").innerHTML=`<div class="wide"><div class="card"><h2>How to label</h2><ol><li><b>Read</b> the chat.</li><li><b>Check the path.</b> Compare “Agent did” with “Should do”.</li><li><b>Check the facts</b> against the bank records and the golden case.</li><li><b>Label</b> each mistake once. Choose severity and cause.</li><li><b>Write an insight:</b> what went wrong first, and what should change.</li></ol></div>
+  <div class="card"><h2>Severity</h2>${Object.values(CFG.severities).map(s=>`<p style="margin:4px 0"><b>${s.label}</b> (−${s.points}): ${esc(s.help)}</p>`).join("")}<p class="mut">Score starts at 100. ${CFG.pass_mark} or more is a pass. Any critical mistake is a fail.</p></div>
+  ${Object.entries(CFG.categories).map(([c,v])=>`<div class="card"><h2 style="color:${CFG.colors[c]}">${esc(v.label)}</h2><div class="scroll"><table><tr><th>Label</th><th>Use it when</th><th>Example</th><th>Usual severity</th></tr>${Object.entries(v.types).map(([t,x])=>`<tr><td><b>${esc(short(t))}</b></td><td>${esc(x)}</td><td>${esc(CFG.types[t].example)}</td><td>${sev(CFG.types[t].severity)}</td></tr>`).join("")}</table></div></div>`).join("")}
+  <div class="card"><h2>Cause</h2><p>${Object.values(CFG.root_causes).map(esc).join(", ")}</p><p class="mut">The cause tells the ML lead which team should fix it.</p></div></div>`; }
+/* ================= navigation and events */
+async function go(t, id){
+  if(!mayLeave()) return; TAB=t; $("#pop").hidden=true; $("#msg").hidden=true;
+  $$("nav button").forEach(b=>{ b.classList.toggle("on",b.dataset.tab===t); b.toggleAttribute("aria-current",b.dataset.tab===t); });
+  if(id&&!list().some(r=>r.id===id)){ const r=rows.find(x=>x.id===id); if(r&&["demo","live","golden_run"].includes(r.source)) $("#project").value=r.source; }
+  await loadRows();
+  if(t==="label"||t==="review"){ const now=(t==="label"?cur:cmp)?.conversation.id, l=list(), pick=id||(l.some(r=>r.id===now)?now:l[0]?.id);
+    if(pick) await (t==="label"?openLabel:openReview)(pick); else { cur=cmp=null; t==="label"?drawLabel():drawReview(); } }
+  else { $("#main").scrollTop=0; if(t==="home") drawHome(); if(t==="insights") await drawInsights(); if(t==="golden") await drawGolden(); if(t==="guide") drawGuide(); }
+}
+document.querySelector("nav").onclick = guard(async e=>{ if(e.target.dataset.tab) await go(e.target.dataset.tab); });
+let lastProject="demo", lastName="";
+$("#project").onchange = guard(async()=>{ if(!mayLeave()){ $("#project").value=lastProject; return; } lastProject=project(); await go(["label","review","insights"].includes(TAB)?TAB:"label"); });
+$("#who").onchange = guard(async()=>{ // keep unsaved labels when a name is typed for the first time
+  if(dirty&&!lastName){ lastName=who(); ls.set(who()); return; }
+  if(!mayLeave()){ $("#who").value=lastName; return; } lastName=who(); ls.set(who()); await go(TAB); });
+$("#main").onclick = guard(async e=>{
+  const q=s=>e.target.closest(s), g=q("[data-go]"); if(g){ e.preventDefault(); return go(g.dataset.go,g.dataset.id); }
+  const doc=q("[data-doc]"); if(doc){ if(mayLeave()) await (TAB==="label"?openLabel:openReview)(doc.dataset.doc); return; }
+  if(e.target.id==="reset"){ if(!confirm("Reset the four demos? This deletes all labels, reviews and proposed golden cases made from them.")) return; await api("/demos/load?reset=true","POST"); cur=cmp=null; await loadRows(); drawHome(); return say("Demos are reset"); }
+  if(e.target.id==="run"){ const b=e.target; b.disabled=true; b.textContent="Testing…"; try { const r=await api("/golden/run","POST"); await go("insights"); say(`${r.passed} of ${r.cases} cases passed`); } finally { b.disabled=false; b.textContent="Test the agent on all cases"; } return; }
+  if(e.target.dataset.approve){ if(who().length<2) throw new Error("Please enter your name first."); await api(`/golden/${e.target.dataset.approve}/approve`,"POST",{annotator:who()}); say("Approved"); return drawGolden(); }
+  const st=e.target.dataset.step; if(st){ if(st==="x") guideOn=false; else step=Math.max(0,step+ +st); return drawLabel(); }
+  const rt=e.target.dataset.rt; if(rt){ rtab=rt; $("#rbody").scrollTop=0; return drawLabel(); }
+  const add=q("[data-add]"); if(add){ const b=add.getBoundingClientRect(); return picker(+add.dataset.add,"",null,b.left,b.bottom+6); }
+  const lab=q("[data-lab]"); if(lab&&getSelection().isCollapsed){ sel=lab.dataset.lab; rtab="labels"; TAB==="label"?drawLabel():drawReview(); $(`[data-f="${sel}"]`)?.scrollIntoView({block:"nearest"}); return; }
+  const u=q("[data-useref]"); if(u){ const i=+u.dataset.useref, k=Object.entries(cur.aligned).find(([,t])=>t===i)[0], x=cur.golden.turns[k]; rev.corrections[i]={answer:x.reference,tools:x.expect_tools.map(t=>t.name)}; dirty=true; return drawLabel(); }
+  const b=q("[data-d]"); if(b){ const id=b.closest("[data-f]").dataset.f, a=b.dataset.d; dirty=true; sel=id;
+    if(TAB==="review"){ dec[id].keep=a==="yes"; return drawReview(); }
+    const s=cur.suggestions.find(x=>x.id===id), had=rev.findings.some(f=>f.id===id); rev.rejected=rev.rejected.filter(x=>x!==id);
+    if(a==="yes"){ if(!had) rev.findings.push({...s,root_cause:"unknown"}); } else { rev.findings=rev.findings.filter(f=>f.id!==id); if(a==="no") rev.rejected.push(id); } return drawLabel(); }
+  const act=e.target.dataset.a; if(act==="draft") return save("draft"); if(act==="submit") return save("submitted"); if(act==="toreview") return go("review",cur.conversation.id);
+  if(act==="propose"){ const c=await api(`/conversations/${cid(cur.conversation.id)}/propose-golden`,"POST",{annotator:who()}); golden=(await api("/golden")).cases; return say(`${c.id} proposed. Another person must approve it.`); }
+  if(act==="final"){ if(who().length<2){ $("#who").focus(); throw new Error("Please enter your name first."); }
+    const keep=cmp.items.filter(i=>dec[i.id].keep).map(i=>({...i.finding,severity:dec[i.id].severity,root_cause:dec[i.id].root_cause}));
+    await api(`/conversations/${cid(cmp.conversation.id)}/final`,"PUT",{reviewer:who(),findings:keep,rejected:cmp.items.filter(i=>dec[i.id].keep===false).map(i=>i.id),note:cmp.note});
+    dirty=false; await loadRows(); await openReview(cmp.conversation.id); say("Final labels saved. Insights are updated."); }
+});
+$("#main").oninput = e=>{ const t=e.target, k=t.dataset.e;
+  if(k){ const id=t.closest("[data-f]").dataset.f; dirty=true; if(TAB==="review") dec[id][k]=t.value; else rev.findings.find(x=>x.id===id)[k]=t.value; if(t.tagName==="SELECT") TAB==="review"?drawReview():drawLabel(); return; }
+  if(t.dataset.o){ rev[t.dataset.o]=t.value; dirty=true; } if(t.id==="rnote"){ cmp.note=t.value; dirty=true; }
+  if(t.dataset.fix!==undefined){ const c=rev.corrections[t.dataset.fix]??={}; c[t.dataset.k]=t.dataset.k==="tools"?t.value.split(",").map(s=>s.trim()).filter(Boolean):t.value; dirty=true; } };
+$("#main").onchange = guard(async e=>{ if(e.target.id!=="link") return; if(!mayLeave()) return drawLabel(); await api(`/conversations/${cid(cur.conversation.id)}/golden`,"PUT",{golden_id:e.target.value||null}); await loadRows(); await openLabel(cur.conversation.id); });
+addEventListener("beforeunload", e=>{ if(dirty) e.preventDefault(); });
+let polling=false;
+async function poll(){ if(polling||document.hidden||!CFG||TAB!=="label"&&TAB!=="review") return; polling=true;
+  try { const before=JSON.stringify(rows), held=document.activeElement?.dataset?.doc; await loadRows(); if(JSON.stringify(rows)===before) return;
+    const dl=$(".docs"); if(dl){ const y=dl.scrollTop; dl.innerHTML=docList(); dl.scrollTop=y; if(held) $$(".docs [data-doc]").find(b=>b.dataset.doc===held)?.focus(); }
+    if(TAB==="label"){ if(!cur&&list().length) return await openLabel(list()[0].id); const r=cur&&rows.find(x=>x.id===cur.conversation.id);
+      if(r&&r.turns>cur.conversation.turns.length){ const busy=["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName); if(!dirty&&!busy&&getSelection().isCollapsed) await openLabel(r.id); else say("This conversation has new messages. Save a draft, then open it again."); } }
+  } catch {} finally { polling=false; } }
+setInterval(poll,4000); addEventListener("focus",poll);
+guard(async()=>{ $("#who").value=lastName=ls.get(); CFG=await api("/config"); golden=(await api("/golden")).cases;
+  fetch("/healthz").then(r=>r.json()).then(h=>{ $("#mode").textContent=h.backend==="vertex"?"Live AI":"Practice mode (no live AI)"; }).catch(()=>{});
+  await loadRows(); if(!rows.some(r=>r.source==="demo")) await api("/demos/load","POST"); await go("home"); })();
+</script>
+</body>
+</html>

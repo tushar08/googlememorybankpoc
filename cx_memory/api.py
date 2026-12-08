@@ -23,11 +23,14 @@ from pydantic import BaseModel, Field
 from . import clock
 from .channels import Channel
 from .cost import ExtractionPolicy, capacity_plan
+from .events import TOPIC_MEMORY
 from .gateway import OmnichannelGateway
 from .governance import Assurance
 from .governed_memory import TurnContext, reset_turn, set_turn
 from .identity import IdentityNotResolved
 from .loadgen import run_burst
+from .review import api as review_api
+from .review import rag as review_rag
 
 _gateway: OmnichannelGateway | None = None
 
@@ -41,6 +44,13 @@ def gateway() -> OmnichannelGateway:
 
             model = FakeLlm()
         _gateway = OmnichannelGateway(model=model)
+        _gateway.review = review_api.store()  # record turns for the annotator screen
+
+        async def erase_reviews(rec: dict) -> None:
+            if rec["payload"].get("type") == "CUSTOMER_ERASED":
+                review_api.store().erase_customer(rec["key"])
+
+        _gateway.bus.subscribe(TOPIC_MEMORY, erase_reviews)
     return _gateway
 
 
@@ -62,6 +72,8 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Cross-channel customer memory PoC", version="0.2.0", lifespan=lifespan)
+app.include_router(review_api.router)
+app.include_router(review_rag.router)
 
 
 # ------------------------------------------------------------------ channels
@@ -482,6 +494,18 @@ async def business_view():
 async def demo_page():
     """Technical console: three channels, CRM desktop, and governance / ops inspectors."""
     return FileResponse(Path(__file__).parent / "static" / "demo.html")
+
+
+@app.get("/annotate", include_in_schema=False)
+async def annotate_page():
+    """Annotator workspace: review conversations against the golden set."""
+    return FileResponse(Path(__file__).parent / "static" / "annotate.html")
+
+
+@app.get("/annotate/rag", include_in_schema=False)
+async def annotate_rag_page():
+    """RAG answer QA: label answers against the chunks that were retrieved for them."""
+    return FileResponse(Path(__file__).parent / "static" / "rag.html")
 
 
 async def _seed(g: OmnichannelGateway) -> None:

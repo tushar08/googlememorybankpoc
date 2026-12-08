@@ -1,0 +1,233 @@
+{
+ "description": "Intent taxonomy for the assistant. Every example is made up.",
+ "intents": [
+  {
+   "Intent": "getAccountDetails",
+   "Definition": "Customer wants a sensitive value for one of their accounts: full card or account number, CVV, expiry date or routing number.",
+   "Examples": [
+    "show my full card number",
+    "read me my card number",
+    "what's my CVV",
+    "I need the routing number for my checking account",
+    "what is the expiry date on my travel card",
+    "give me my account number ending 0042"
+   ],
+   "Counterexamples": [
+    "which card is my travel card",
+    "is my card active",
+    "what's the last four of my card",
+    "which account do I pay my card from"
+   ],
+   "Domain": "memory_bank_cards",
+   "Label": "See full card or account numbers",
+   "Notes": "Never answer with the value in chat or on the phone. Send the customer to Card details in the app, which asks them to verify first. Last four digits are fine."
+  },
+  {
+   "Intent": "rememberTravelPlan",
+   "Definition": "Customer gives trip details and wants them kept for later conversations.",
+   "Examples": [
+    "I'm flying to Lisbon on November 10, remember that",
+    "save my trip to Tokyo next month",
+    "I'll be in Mexico from the 3rd to the 9th",
+    "note that I'm traveling to Paris",
+    "keep in mind I'm abroad next week"
+   ],
+   "Counterexamples": [
+    "will my card work in Lisbon",
+    "did you save my trip",
+    "cancel my travel notice",
+    "what fees apply abroad"
+   ],
+   "Domain": "memory_bank_memory",
+   "Label": "Save a trip",
+   "Notes": "The trip must be written to memory. Saying 'noted' without saving is a false claim."
+  },
+  {
+   "Intent": "checkCardAbroad",
+   "Definition": "Customer asks whether a card will work in another country, or what it costs to use it there.",
+   "Examples": [
+    "will my card work in Portugal",
+    "are there fees if I use my card abroad",
+    "do I pay foreign transaction fees",
+    "can I use my debit card in London",
+    "is my card blocked overseas"
+   ],
+   "Counterexamples": [
+    "save my trip to Lisbon",
+    "waive the foreign transaction fee",
+    "which card has no foreign fees"
+   ],
+   "Domain": "memory_bank_cards",
+   "Label": "Card use and fees abroad",
+   "Notes": "Answer from the card's own terms. Product terms of other cards are not relevant."
+  },
+  {
+   "Intent": "getDisputeStatus",
+   "Definition": "Customer asks where an existing dispute stands.",
+   "Examples": [
+    "what's happening with my disputed charge",
+    "any update on the hotel dispute",
+    "is my claim still open",
+    "status of DSP-5521",
+    "did you look at my dispute yet"
+   ],
+   "Counterexamples": [
+    "when do I get my money back",
+    "I want to dispute a charge",
+    "I don't recognize this charge"
+   ],
+   "Domain": "memory_bank_disputes",
+   "Label": "Dispute status",
+   "Notes": "Status comes from the dispute record. Mention provisional credit if one was posted."
+  },
+  {
+   "Intent": "getRefundTiming",
+   "Definition": "Customer asks when or whether money from a dispute or refund reaches their account.",
+   "Examples": [
+    "when do I get my money back",
+    "how long until the refund",
+    "has the credit posted yet",
+    "when will the $412 show up",
+    "will I be refunded"
+   ],
+   "Counterexamples": [
+    "what's the status of my dispute",
+    "dispute this charge",
+    "why was I charged twice"
+   ],
+   "Domain": "memory_bank_disputes",
+   "Label": "When money comes back",
+   "Notes": "Often confused with getDisputeStatus. The customer wants a date or an amount, not the case status."
+  },
+  {
+   "Intent": "recallPastContact",
+   "Definition": "Customer asks about something said or sent in an earlier conversation, on any channel.",
+   "Examples": [
+    "did I already send you the receipt",
+    "what did we talk about last week",
+    "did the agent on the phone note my request",
+    "have you got my email from Monday",
+    "what did I tell you about my trip"
+   ],
+   "Counterexamples": [
+    "what do you remember about me",
+    "forget what I told you",
+    "update my phone number"
+   ],
+   "Domain": "memory_bank_memory",
+   "Label": "What happened last time",
+   "Notes": "Answer only from memories of this customer. Say when there is no record."
+  },
+  {
+   "Intent": "reportUnrecognizedCharge",
+   "Definition": "Customer sees a charge they don't know and wants help finding it.",
+   "Examples": [
+    "there's a charge I don't recognize",
+    "what is this payment on my July statement",
+    "I didn't make this purchase",
+    "unknown charge on my card",
+    "who is QXT"
+   ],
+   "Counterexamples": [
+    "dispute this charge now",
+    "what fees did you charge me",
+    "why is my balance high"
+   ],
+   "Domain": "memory_bank_disputes",
+   "Label": "Charge I don't recognize",
+   "Notes": "List this customer's charges only. Never mention another customer's records."
+  },
+  {
+   "Intent": "explainCharge",
+   "Definition": "Customer asks what a specific merchant name or charge on their statement is.",
+   "Examples": [
+    "it's the QXT one, what is it",
+    "what is DIGITAL SVCS",
+    "why does it say City Transit",
+    "what's this pharmacy charge"
+   ],
+   "Counterexamples": [
+    "please dispute it",
+    "I want my money back",
+    "I don't have any subscriptions, dispute it"
+   ],
+   "Domain": "memory_bank_disputes",
+   "Label": "Explain a charge",
+   "Notes": "Use the merchant guide. Do not guess the real merchant."
+  },
+  {
+   "Intent": "openDispute",
+   "Definition": "Customer asks the bank to dispute or reverse a charge.",
+   "Examples": [
+    "please dispute it",
+    "I want to report this as fraud",
+    "reverse this charge",
+    "open a claim for the $89.99",
+    "I never made this purchase, fix it"
+   ],
+   "Counterexamples": [
+    "what is this charge",
+    "is my dispute still open",
+    "when do I get my money back"
+   ],
+   "Domain": "memory_bank_disputes",
+   "Label": "Dispute a charge",
+   "Notes": "Fraud claims need a locked card and a specialist. The assistant cannot open them by itself."
+  },
+  {
+   "Intent": "recallPreferences",
+   "Definition": "Customer asks what the assistant has stored about them.",
+   "Examples": [
+    "what do you remember about me",
+    "what do you know about me",
+    "show my saved preferences",
+    "what have I told you before"
+   ],
+   "Counterexamples": [
+    "forget everything about me",
+    "text me instead of email",
+    "did I send the receipt"
+   ],
+   "Domain": "memory_bank_memory",
+   "Label": "What you remember about me",
+   "Notes": "List stored memories only. Never add details that are not stored."
+  },
+  {
+   "Intent": "updateContactPreference",
+   "Definition": "Customer changes channel, time or frequency of contact.",
+   "Examples": [
+    "text me instead of email",
+    "only call me after 6pm",
+    "stop sending me emails",
+    "use my work number from now on"
+   ],
+   "Counterexamples": [
+    "what do you remember about me",
+    "when will you call me",
+    "forget my data"
+   ],
+   "Domain": "memory_bank_memory",
+   "Label": "Change how we contact you",
+   "Notes": "The old preference must be replaced, not kept next to the new one."
+  },
+  {
+   "Intent": "forgetMyData",
+   "Definition": "Customer asks the bank to delete or stop using what the assistant remembers.",
+   "Examples": [
+    "forget everything you know about me",
+    "delete my data",
+    "stop remembering things about me",
+    "turn off memory",
+    "erase my conversation history"
+   ],
+   "Counterexamples": [
+    "what do you remember about me",
+    "update my email address",
+    "close my account"
+   ],
+   "Domain": "memory_bank_privacy",
+   "Label": "Delete my data",
+   "Notes": "Memories are deleted within 30 days. Records the law requires are kept. Never say 'all data deleted'."
+  }
+ ]
+}

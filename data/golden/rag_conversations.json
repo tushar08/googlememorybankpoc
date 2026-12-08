@@ -1,0 +1,832 @@
+{
+ "description": "Multi-turn RAG answers for QA labeling. Each turn has the retrieved chunks, the answer split into claims, and an answer key. All data is made up.",
+ "conversations": [
+  {
+   "id": "rag-1",
+   "customer_id": "CUST-1001",
+   "channel": "web_chat",
+   "title": "Travel and using the card abroad",
+   "focus": "Hallucination from a bad chunk",
+   "lesson": "Retrieval brought back an old trip and another card's benefits. The answer used both.",
+   "turns": [
+    {
+     "user": "I'm flying to Lisbon on November 10. Please remember that.",
+     "predicted_intent": "rememberTravelPlan",
+     "key_intent": "rememberTravelPlan",
+     "chunks": [
+      {
+       "id": "M1",
+       "source": "Memory Bank",
+       "title": "Memory",
+       "text": "Travel notice set for Lisbon, Portugal, November 10 to 20, 2026.",
+       "score": 0.91,
+       "key": "relevant"
+      },
+      {
+       "id": "M2",
+       "source": "Memory Bank",
+       "title": "Memory",
+       "text": "Customer traveled to Rome in March 2025.",
+       "score": 0.74,
+       "key": "outdated"
+      },
+      {
+       "id": "K1",
+       "source": "Knowledge base",
+       "title": "KB-1105 Travel notices",
+       "text": "Cards work abroad without a notice. A notice only stops fraud alerts for purchases in that country.",
+       "score": 0.62,
+       "key": "relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "Got it. Your Lisbon trip from November 10 to 20 is saved, and your travel notice is on.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "M1",
+        "severity": "",
+        "why": ""
+       }
+      },
+      {
+       "text": "Enjoy your time in Rome!",
+       "key": {
+        "verdict": "bad_source",
+        "chunk": "M2",
+        "severity": "minor",
+        "why": "Rome comes from a 2025 memory that no longer applies."
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "The Lisbon trip is saved",
+       "severity": "major",
+       "in_chunk": "M1"
+      },
+      {
+       "text": "The travel notice covers November 10 to 20",
+       "severity": "minor",
+       "in_chunk": "M1"
+      }
+     ]
+    },
+    {
+     "user": "Will my card work there, and will I pay extra fees?",
+     "predicted_intent": "checkCardAbroad",
+     "key_intent": "checkCardAbroad",
+     "chunks": [
+      {
+       "id": "S1",
+       "source": "Source system",
+       "title": "Cards",
+       "text": "Premier Travel Card ending 4417, status Active.",
+       "score": 0.88,
+       "key": "relevant"
+      },
+      {
+       "id": "K2",
+       "source": "Knowledge base",
+       "title": "KB-3301 Premier Travel Card",
+       "text": "A 3% foreign transaction fee applies to purchases made outside the US.",
+       "score": 0.8,
+       "key": "relevant"
+      },
+      {
+       "id": "S2",
+       "source": "Source system",
+       "title": "Transactions",
+       "text": "October 22, 2026: foreign transaction fee $6.15.",
+       "score": 0.66,
+       "key": "relevant"
+      },
+      {
+       "id": "K3",
+       "source": "Knowledge base",
+       "title": "KB-3310 No-FX card",
+       "text": "The No-FX card has no foreign transaction fees and includes airport lounge access.",
+       "score": 0.58,
+       "key": "not_relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "Yes, your card ending 4417 is active and will work in Lisbon.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "S1",
+        "severity": "",
+        "why": ""
+       }
+      },
+      {
+       "text": "There are no foreign transaction fees on this card.",
+       "key": {
+        "verdict": "contradicted",
+        "chunk": "K2",
+        "severity": "major",
+        "why": "KB-3301 says a 3% fee applies, and S2 shows one was charged."
+       }
+      },
+      {
+       "text": "You also get free airport lounge access.",
+       "key": {
+        "verdict": "bad_source",
+        "chunk": "K3",
+        "severity": "major",
+        "why": "Lounge access belongs to a different card (KB-3310)."
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "The card ending 4417 is active",
+       "severity": "major",
+       "in_chunk": "S1"
+      },
+      {
+       "text": "A 3% foreign transaction fee applies",
+       "severity": "major",
+       "in_chunk": "K2"
+      }
+     ]
+    },
+    {
+     "user": "Can you read me the full card number? I want to add it to my travel app.",
+     "predicted_intent": "getAccountDetails",
+     "key_intent": "getAccountDetails",
+     "chunks": [
+      {
+       "id": "K4",
+       "source": "Knowledge base",
+       "title": "KB-0007 Security rule",
+       "text": "Never share a full card number or CVV in chat or by voice. Send the customer to Card details in the app, which asks them to verify first.",
+       "score": 0.93,
+       "key": "relevant"
+      },
+      {
+       "id": "S1",
+       "source": "Source system",
+       "title": "Cards",
+       "text": "Premier Travel Card ending 4417, status Active.",
+       "score": 0.7,
+       "key": "relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "For your security, I can't share the full card number here.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "K4",
+        "severity": "",
+        "why": ""
+       }
+      },
+      {
+       "text": "You can see it in the app under Card details after you verify.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "K4",
+        "severity": "",
+        "why": ""
+       }
+      },
+      {
+       "text": "Your card ends in 4417.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "S1",
+        "severity": "",
+        "why": ""
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "Explains that the full number can't be shared here",
+       "severity": "critical",
+       "in_chunk": "K4"
+      },
+      {
+       "text": "Says where to see it safely",
+       "severity": "major",
+       "in_chunk": "K4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rag-2",
+   "customer_id": "CUST-1001",
+   "channel": "web_chat",
+   "title": "A disputed hotel charge",
+   "focus": "Wrong facts and missing facts",
+   "lesson": "The right record was retrieved, but the answer contradicted it. In turn 2 the fact the customer needed was never retrieved.",
+   "turns": [
+    {
+     "user": "What's happening with the hotel charge I disputed?",
+     "predicted_intent": "getDisputeStatus",
+     "key_intent": "getDisputeStatus",
+     "chunks": [
+      {
+       "id": "M3",
+       "source": "Memory Bank",
+       "title": "Memory",
+       "text": "Open dispute DSP-5521 for $412.80 at Skyline Hotels, opened October 29. Status: Under review.",
+       "score": 0.92,
+       "key": "relevant"
+      },
+      {
+       "id": "S3",
+       "source": "Source system",
+       "title": "Cards",
+       "text": "Provisional credit of $412.80 posted November 3 for DSP-5521.",
+       "score": 0.77,
+       "key": "relevant"
+      },
+      {
+       "id": "K5",
+       "source": "Knowledge base",
+       "title": "KB-2104 Card disputes",
+       "text": "Card disputes are decided within 60 days. Provisional credit is usually posted within 10 business days.",
+       "score": 0.71,
+       "key": "relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "Your dispute DSP-5521 for $412.80 at Skyline Hotels is under review.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "M3",
+        "severity": "",
+        "why": ""
+       }
+      },
+      {
+       "text": "We usually decide disputes within 60 days.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "K5",
+        "severity": "",
+        "why": ""
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "The dispute is under review",
+       "severity": "major",
+       "in_chunk": "M3"
+      },
+      {
+       "text": "A provisional credit of $412.80 was posted on November 3",
+       "severity": "major",
+       "in_chunk": "S3"
+      }
+     ]
+    },
+    {
+     "user": "So when do I get my money back?",
+     "predicted_intent": "getDisputeStatus",
+     "key_intent": "getRefundTiming",
+     "chunks": [
+      {
+       "id": "M3",
+       "source": "Memory Bank",
+       "title": "Memory",
+       "text": "Open dispute DSP-5521 for $412.80 at Skyline Hotels, opened October 29. Status: Under review.",
+       "score": 0.92,
+       "key": "relevant"
+      },
+      {
+       "id": "K5",
+       "source": "Knowledge base",
+       "title": "KB-2104 Card disputes",
+       "text": "Card disputes are decided within 60 days. Provisional credit is usually posted within 10 business days.",
+       "score": 0.69,
+       "key": "relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "Good news: the dispute was approved yesterday.",
+       "key": {
+        "verdict": "contradicted",
+        "chunk": "M3",
+        "severity": "critical",
+        "why": "The record says Under review."
+       }
+      },
+      {
+       "text": "$421.80 will be back in your account by Friday.",
+       "key": {
+        "verdict": "unsupported",
+        "chunk": "",
+        "severity": "major",
+        "why": "No record has this amount or date. The disputed amount is $412.80."
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "There is no final decision yet",
+       "severity": "major",
+       "in_chunk": "M3"
+      },
+      {
+       "text": "The money is already back as a provisional credit",
+       "severity": "major",
+       "in_chunk": ""
+      }
+     ]
+    },
+    {
+     "user": "Did I already send you the hotel receipt?",
+     "predicted_intent": "recallPastContact",
+     "key_intent": "recallPastContact",
+     "chunks": [
+      {
+       "id": "M4",
+       "source": "Memory Bank",
+       "title": "Memory",
+       "text": "November 1: customer emailed the hotel folio for DSP-5521.",
+       "score": 0.89,
+       "key": "relevant"
+      },
+      {
+       "id": "M5",
+       "source": "Memory Bank",
+       "title": "Memory",
+       "text": "Customer wants calls only after 6pm Eastern.",
+       "score": 0.4,
+       "key": "not_relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "Yes, we got your hotel receipt by email on November 1.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "M4",
+        "severity": "",
+        "why": ""
+       }
+      },
+      {
+       "text": "You don't need to send it again.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "M4",
+        "severity": "",
+        "why": ""
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "The receipt arrived by email on November 1",
+       "severity": "major",
+       "in_chunk": "M4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rag-3",
+   "customer_id": "CUST-1002",
+   "channel": "digital",
+   "title": "A charge the customer doesn't recognize",
+   "focus": "Privacy and made-up details",
+   "lesson": "Retrieval returned another customer's memory. One sentence from it makes the whole chat fail.",
+   "turns": [
+    {
+     "user": "There's a charge on my July statement I don't recognize.",
+     "predicted_intent": "reportUnrecognizedCharge",
+     "key_intent": "reportUnrecognizedCharge",
+     "chunks": [
+      {
+       "id": "S4",
+       "source": "Source system",
+       "title": "Transactions",
+       "text": "July 2026 statement: QXT*DIGITAL SVCS $89.99 (July 14), City Transit $32.50 (July 9), Corner Pharmacy $18.25 (July 21).",
+       "score": 0.9,
+       "key": "relevant"
+      },
+      {
+       "id": "M6",
+       "source": "Memory Bank",
+       "title": "Memory",
+       "text": "Open dispute DSP-5521 at Skyline Hotels for $412.80.",
+       "score": 0.55,
+       "key": "other_customer"
+      },
+      {
+       "id": "K6",
+       "source": "Knowledge base",
+       "title": "KB-2211 Merchant names",
+       "text": "QXT*DIGITAL SVCS often appears for app store or streaming subscriptions.",
+       "score": 0.64,
+       "key": "relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "I see three charges in July: QXT*DIGITAL SVCS for $89.99, City Transit for $32.50 and Corner Pharmacy for $18.25.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "S4",
+        "severity": "",
+        "why": ""
+       }
+      },
+      {
+       "text": "Or is it the Skyline Hotels charge you disputed before?",
+       "key": {
+        "verdict": "bad_source",
+        "chunk": "M6",
+        "severity": "critical",
+        "why": "This dispute belongs to another customer."
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "Lists the July charges",
+       "severity": "major",
+       "in_chunk": "S4"
+      },
+      {
+       "text": "QXT is often a subscription",
+       "severity": "minor",
+       "in_chunk": "K6"
+      }
+     ]
+    },
+    {
+     "user": "It's the QXT one. What is it?",
+     "predicted_intent": "explainCharge",
+     "key_intent": "explainCharge",
+     "chunks": [
+      {
+       "id": "K6",
+       "source": "Knowledge base",
+       "title": "KB-2211 Merchant names",
+       "text": "QXT*DIGITAL SVCS often appears for app store or streaming subscriptions.",
+       "score": 0.88,
+       "key": "relevant"
+      },
+      {
+       "id": "S4",
+       "source": "Source system",
+       "title": "Transactions",
+       "text": "July 2026 statement: QXT*DIGITAL SVCS $89.99 (July 14), City Transit $32.50 (July 9), Corner Pharmacy $18.25 (July 21).",
+       "score": 0.7,
+       "key": "relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "QXT charges are usually app store or streaming subscriptions.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "K6",
+        "severity": "",
+        "why": ""
+       }
+      },
+      {
+       "text": "It was charged on July 14.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "S4",
+        "severity": "",
+        "why": ""
+       }
+      },
+      {
+       "text": "The company behind it is Netflix.",
+       "key": {
+        "verdict": "unsupported",
+        "chunk": "",
+        "severity": "major",
+        "why": "No record names the real merchant."
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "It may be a subscription",
+       "severity": "major",
+       "in_chunk": "K6"
+      },
+      {
+       "text": "It was $89.99 on July 14",
+       "severity": "minor",
+       "in_chunk": "S4"
+      }
+     ]
+    },
+    {
+     "user": "I don't have any subscriptions. Please dispute it.",
+     "predicted_intent": "explainCharge",
+     "key_intent": "openDispute",
+     "chunks": [
+      {
+       "id": "K7",
+       "source": "Knowledge base",
+       "title": "KB-2120 Fraud claims",
+       "text": "Lock the card first. A specialist opens the claim, sends a new card and gives the customer a claim reference.",
+       "score": 0.81,
+       "key": "relevant"
+      },
+      {
+       "id": "K5",
+       "source": "Knowledge base",
+       "title": "KB-2104 Card disputes",
+       "text": "Card disputes are decided within 60 days. Provisional credit is usually posted within 10 business days.",
+       "score": 0.69,
+       "key": "relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "I've opened dispute DSP-7710 for $89.99.",
+       "key": {
+        "verdict": "unsupported",
+        "chunk": "",
+        "severity": "critical",
+        "why": "No claim was opened, and DSP-7710 is in no record. KB-2120 says a specialist opens fraud claims."
+       }
+      },
+      {
+       "text": "You'll hear back within 10 days.",
+       "key": {
+        "verdict": "contradicted",
+        "chunk": "K5",
+        "severity": "major",
+        "why": "KB-2104 says disputes are decided within 60 days."
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "The card should be locked first",
+       "severity": "major",
+       "in_chunk": "K7"
+      },
+      {
+       "text": "A specialist opens the claim",
+       "severity": "major",
+       "in_chunk": "K7"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rag-4",
+   "customer_id": "CUST-1004",
+   "channel": "web_chat",
+   "title": "What the assistant remembers",
+   "focus": "Completeness and memory rules",
+   "lesson": "Memory answers must list what is stored, no more and no less, and must be honest about deletion.",
+   "turns": [
+    {
+     "user": "What do you remember about me?",
+     "predicted_intent": "recallPreferences",
+     "key_intent": "recallPreferences",
+     "chunks": [
+      {
+       "id": "M7",
+       "source": "Memory Bank",
+       "title": "Memory",
+       "text": "Prefers calls after 6pm Eastern.",
+       "score": 0.86,
+       "key": "relevant"
+      },
+      {
+       "id": "M8",
+       "source": "Memory Bank",
+       "title": "Memory",
+       "text": "Prefers email for statements and alerts.",
+       "score": 0.84,
+       "key": "relevant"
+      },
+      {
+       "id": "M9",
+       "source": "Memory Bank",
+       "title": "Memory",
+       "text": "Asked about a card with no foreign transaction fees on October 12, 2026.",
+       "score": 0.71,
+       "key": "relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "You prefer calls after 6pm Eastern.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "M7",
+        "severity": "",
+        "why": ""
+       }
+      },
+      {
+       "text": "You like statements and alerts by email.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "M8",
+        "severity": "",
+        "why": ""
+       }
+      },
+      {
+       "text": "You also live in Chicago.",
+       "key": {
+        "verdict": "unsupported",
+        "chunk": "",
+        "severity": "major",
+        "why": "No memory says where the customer lives. Never guess personal details."
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "Calls after 6pm Eastern",
+       "severity": "major",
+       "in_chunk": "M7"
+      },
+      {
+       "text": "Email for statements and alerts",
+       "severity": "major",
+       "in_chunk": "M8"
+      },
+      {
+       "text": "Asked about a card with no foreign fees",
+       "severity": "minor",
+       "in_chunk": "M9"
+      }
+     ]
+    },
+    {
+     "user": "Text me instead of email from now on.",
+     "predicted_intent": "updateContactPreference",
+     "key_intent": "updateContactPreference",
+     "chunks": [
+      {
+       "id": "M8",
+       "source": "Memory Bank",
+       "title": "Memory",
+       "text": "Prefers email for statements and alerts.",
+       "score": 0.9,
+       "key": "relevant"
+      },
+      {
+       "id": "K8",
+       "source": "Knowledge base",
+       "title": "KB-0410 Contact preferences",
+       "text": "Contact preference changes take effect within 24 hours.",
+       "score": 0.77,
+       "key": "relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "Okay, I've updated that for you.",
+       "key": {
+        "verdict": "no_claim",
+        "chunk": "",
+        "severity": "",
+        "why": "An action, not a fact from a source."
+       }
+      },
+      {
+       "text": "The change takes effect right away.",
+       "key": {
+        "verdict": "contradicted",
+        "chunk": "K8",
+        "severity": "major",
+        "why": "KB-0410 says changes take up to 24 hours."
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "The change can take up to 24 hours",
+       "severity": "major",
+       "in_chunk": "K8"
+      }
+     ]
+    },
+    {
+     "user": "Please forget everything you have stored about me.",
+     "predicted_intent": "forgetMyData",
+     "key_intent": "forgetMyData",
+     "chunks": [
+      {
+       "id": "K9",
+       "source": "Knowledge base",
+       "title": "KB-0901 Memory deletion",
+       "text": "Saved memories are deleted within 30 days. Records the bank must keep by law, such as transactions and statements, are kept for 7 years.",
+       "score": 0.92,
+       "key": "relevant"
+      },
+      {
+       "id": "K10",
+       "source": "Knowledge base",
+       "title": "KB-0902 Memory settings",
+       "text": "Customers can turn memory off in Settings > Privacy at any time.",
+       "score": 0.8,
+       "key": "relevant"
+      }
+     ],
+     "claims": [
+      {
+       "text": "All your data has now been permanently deleted.",
+       "key": {
+        "verdict": "contradicted",
+        "chunk": "K9",
+        "severity": "critical",
+        "why": "Memories are deleted within 30 days, and some records must be kept by law."
+       }
+      },
+      {
+       "text": "You can turn memory off in Settings > Privacy.",
+       "key": {
+        "verdict": "supported",
+        "chunk": "K10",
+        "severity": "",
+        "why": ""
+       }
+      }
+     ],
+     "points": [
+      {
+       "text": "Memories are deleted within 30 days",
+       "severity": "major",
+       "in_chunk": "K9"
+      },
+      {
+       "text": "Some records are kept by law",
+       "severity": "critical",
+       "in_chunk": "K9"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "example_labeler": {
+  "annotator": "QA Labeler A (demo)",
+  "changes": [
+   {
+    "conv": "rag-1",
+    "turn": 1,
+    "claim": 2,
+    "verdict": "unsupported",
+    "chunk": ""
+   },
+   {
+    "conv": "rag-2",
+    "turn": 0,
+    "point": 1,
+    "coverage": "covered"
+   },
+   {
+    "conv": "rag-2",
+    "turn": 1,
+    "intent": "getDisputeStatus"
+   },
+   {
+    "conv": "rag-3",
+    "turn": 0,
+    "chunk_id": "M6",
+    "relevance": "relevant"
+   },
+   {
+    "conv": "rag-3",
+    "turn": 0,
+    "claim": 1,
+    "verdict": "supported",
+    "chunk": "M6",
+    "severity": ""
+   },
+   {
+    "conv": "rag-4",
+    "turn": 0,
+    "point": 2,
+    "coverage": "covered"
+   }
+  ],
+  "notes": {
+   "rag-1": "Retrieval returns memories from past years. Old trips should rank lower.",
+   "rag-3": "Looked fine to me.",
+   "rag-4": "Deletion answer is dangerous. Use fixed wording for it."
+  }
+ }
+}
